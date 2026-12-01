@@ -178,4 +178,22 @@ import Testing
         #expect(first == ["李雷", "Cicada", "Kubernetes", "OpenAI", "张三", "王总"])
         for _ in 0..<20 { #expect(FixTermsView.fixedWords(s).map(\.word) == first) }
     }
+
+    @Test func failedUpdatesBackOffAndCap() {
+        #expect(NotesEngine.backoff(1) == 45)
+        #expect(NotesEngine.backoff(2) == 90)
+        #expect(NotesEngine.backoff(3) == 180)
+        #expect(NotesEngine.backoff(4) == 360)
+        #expect(NotesEngine.backoff(5) == 600)
+        #expect(NotesEngine.backoff(20) == 600)
+    }
+
+    @Test func longBacklogsUpdateFromANarrowWindow() {
+        #expect(NotesEngine.windowed(8, count: 720) == 320)
+        #expect(NotesEngine.windowed(319, count: 720) == 320)
+        #expect(NotesEngine.windowed(320, count: 720) == 320)
+        #expect(NotesEngine.windowed(321, count: 720) == 321)
+        #expect(NotesEngine.windowed(0, count: 399) == 0)
+        #expect(NotesEngine.windowed(50, count: 399) == 50)
+    }
 }

@@ -122,8 +122,13 @@ final class NotesEngine: ObservableObject {
     func settling(_ id: String) -> Bool { generatingID == id || pendingFinals.contains(id) }
     private var pendingRewrite: String?
     private var lastAttempt = Date.distantPast
+    private var failures = 0
     private var freshGeneration = 0
     static let interval: TimeInterval = 45
+    static let maxWait: TimeInterval = 600
+    static let liveWindow = 400
+    static func backoff(_ failures: Int) -> TimeInterval { min(interval * pow(2, Double(failures - 1)), maxWait) }
+    static func windowed(_ from: Int, count: Int) -> Int { count - from > liveWindow ? count - liveWindow : from }
     static let maxTopics = 8
     static let liveMaxTopics = 12
     static let topicSummaryLimit = 160
@@ -145,6 +150,7 @@ final class NotesEngine: ObservableObject {
         shownID = id
         notes = store.session(id)?.notes ?? MeetingNotes()
         fresh = []
+        failures = 0
         state = ling.hasKey ? .idle : .noKey
         lastAttempt = Date()
         timer?.invalidate()
@@ -208,8 +214,9 @@ final class NotesEngine: ObservableObject {
         if state == .unreachable, ling.aiCheck.failure?.reason != .unreachable { state = .idle }
         guard let id = sessionID, !inFlight else { return }
         guard let s = store.session(id), s.lines.count > notes.covered else { return }
-        let due = notes.isEmpty ? (s.lines.count >= 3 || Date().timeIntervalSince(lastAttempt) > 20)
-                                : Date().timeIntervalSince(lastAttempt) >= Self.interval
+        let wait = failures == 0 ? (notes.isEmpty ? 0 : Self.interval) : Self.backoff(failures)
+        let due = Date().timeIntervalSince(lastAttempt) >= wait
+            && (notes.isEmpty ? s.lines.count >= 3 || Date().timeIntervalSince(lastAttempt) > 20 : true)
         if due { Task { await update(id, final: false) } }
     }
 
@@ -245,11 +252,13 @@ final class NotesEngine: ObservableObject {
         let lines = Array(session.lines.prefix(upto ?? session.lines.count))
         let base = final || fresh ? MeetingNotes() : (id == shownID ? notes : session.notes ?? MeetingNotes())
         let from = final ? 0 : min(base.covered, lines.count)
+        let start = final || fresh || upto != nil ? from : Self.windowed(from, count: lines.count)
+        if start > from { debugLog("notes: \(lines.count - from) lines behind, updating the last \(lines.count - start)") }
         let lang = language(id)
         let names = TranscriptExport.voices ? SpeakerLabels.names(session) : [:]
         let known = SpeakerLabels.knownVoices(session)
         let frozen = final || fresh ? 0 : max(0, base.topics.count - Self.editableTopics)
-        let prompt = Self.prompt(notes: base, lines: lines, from: from, language: lang, final: final, names: names, frozen: frozen, known: known)
+        let prompt = Self.prompt(notes: base, lines: lines, from: start, language: lang, final: final, names: names, frozen: frozen, known: known)
         let started = Date()
         do {
             var next = final ? await longFinal(lines, names: names, known: known, language: lang, startedAt: session.lines.first?.t ?? 0) : nil
@@ -261,7 +270,8 @@ final class NotesEngine: ObservableObject {
                 debugLog("notes: \(final ? "final" : "live") reply not in \(lang) (attempt \(attempt)), dropped")
             }
             guard var next else {
-                debugLog("notes: no usable reply, kept the previous notes")
+                failures += 1
+                debugLog("notes: no usable reply, kept the previous notes (retry in \(Int(Self.backoff(failures))) s)")
                 state = .failed
                 return
             }
@@ -284,8 +294,9 @@ final class NotesEngine: ObservableObject {
                 notes = next
             }
             store.setNotes(id, next)
+            failures = 0
             state = .idle
-            debugLog("notes: \(final ? "final" : "live") update \(lines.count - from) new lines → \(next.topics.count) topics, \(next.terms.count) terms in \(Int(Date().timeIntervalSince(started))) s")
+            debugLog("notes: \(final ? "final" : "live") update \(lines.count - start) new lines → \(next.topics.count) topics, \(next.terms.count) terms in \(Int(Date().timeIntervalSince(started))) s")
         } catch LingClient.Failure.invalidKey {
             state = .invalidKey
         } catch LingClient.Failure.rateLimited {
