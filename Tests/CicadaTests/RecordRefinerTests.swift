@@ -143,4 +143,33 @@ import Testing
         #expect(out.map(\.id) == [1, 2])
         #expect(out.map(\.text) == ["", ""])
     }
+
+    @Test func recordFarAheadStillSplitsTheHead() {
+        var r = RecordRefiner()
+        let head = "先接企业微信吧。"
+        var tail = ""
+        for _ in 0..<40 { tail += "这个话题先放一放，回头再看。" }
+        _ = r.emitted(id: 1, start: 0, end: 2, text: head)
+        let out = r.heard([run(head + tail, 0.1, 300)], through: 4.5)
+        #expect(out.map(\.text) == [head])
+    }
+
+    @Test func divergedPendingStillAssignsAtFinish() {
+        var r = RecordRefiner()
+        let head = "先接企业微信吧。"
+        var tail = ""
+        for _ in 0..<40 { tail += "这个话题先放一放，回头再看。" }
+        _ = r.emitted(id: 1, start: 0, end: 2, text: head)
+        _ = r.heard([run(head + tail, 0.1, 300)], through: 4.5)
+        _ = r.emitted(id: 2, start: 2.5, end: 300, text: "回头再看。")
+        #expect(r.finish().map(\.text) == [tail])
+    }
+
+    @Test func hugeBacklogFallsBackToProportionalSplit() {
+        let lines = (0..<RecordRefiner.splitLimit + 100).map { _ in "十" }
+        let record = Array(lines.joined() + String(repeating: "四", count: 100))
+        let ends = RecordRefiner.split(record, at: lines, freeTail: true)
+        #expect(ends.count == lines.count)
+        #expect(ends.last == record.count)
+    }
 }
