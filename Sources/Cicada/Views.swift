@@ -756,7 +756,7 @@ struct PanelAction: View {
 // MARK: - Main window
 
 struct MainWindowView: View {
-    @ObservedObject var model: AppModel
+    let model: AppModel
     @ObservedObject var store: SessionStore
     @ObservedObject var settings: AppSettings
     @ObservedObject var importer: FileImporter
@@ -777,7 +777,6 @@ struct MainWindowView: View {
     @State private var sharing: Session?
     @State private var editingLine: String?
     @State private var editingStart = ""
-    @State private var hoveredLine: String?
     @State private var wordClick = WordClick()
 
     private var sideBySide: Bool { showQuotes && wideEnough }
@@ -843,7 +842,7 @@ struct MainWindowView: View {
         .onChange(of: store.liveID) { _, _ in loadPlayer() }
         .onChange(of: store.audioFinished) { _, id in if id == current?.id { player.unload(); loadPlayer() } }
         .onAppear {
-            wordClick.install(line: { hoveredLine.flatMap { id in editingLine == id ? nil : id } }) { id in
+            wordClick.install(line: { wordClick.hoveredID.flatMap { id in editingLine == id ? nil : id } }) { id in
                 guard let s = current, player.sessionID == s.id, player.ready,
                       let l = s.lines.first(where: { $0.id == id }) else { return }
                 player.play(from: l.t)
@@ -863,11 +862,13 @@ struct MainWindowView: View {
         .onReceive(NotificationCenter.default.publisher(for: .debugShareSheet)) { n in
             sharing = (n.object as? String).flatMap { store.session($0) }
         }
-        .onChange(of: model.mainShow) { _, show in
-            guard let parts = show?.split(separator: ",").map(String.init), let id = parts.first else { return }
-            selection = id
-            tab = parts.count > 1 ? parts[1] : "notes"
-            if parts.count > 2 { view = parts[2] }
+        .overlay {
+            MainShowWatcher(model: model) { show in
+                guard let parts = show?.split(separator: ",").map(String.init), let id = parts.first else { return }
+                selection = id
+                tab = parts.count > 1 ? parts[1] : "notes"
+                if parts.count > 2 { view = parts[2] }
+            }
         }
     }
 
@@ -1058,7 +1059,7 @@ struct MainWindowView: View {
                 } else {
                     transcript(s)
                 }
-                if s.id == store.liveID { liveNow }
+                if s.id == store.liveID { LiveNowStrip(model: model) }
                 if player.sessionID == s.id, s.id != store.liveID, player.ready || player.missing {
                     RecordingPlayerBar(player: player)
                         .frame(maxWidth: 680, alignment: .leading)
@@ -1100,33 +1101,6 @@ struct MainWindowView: View {
         .frame(maxWidth: 420)
         .padding(.bottom, 60)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-    }
-
-    @ViewBuilder private var liveNow: some View {
-        let src = model.liveSource.trimmingCharacters(in: .whitespacesAndNewlines)
-        if !src.isEmpty || !model.languageAsk.isEmpty || model.modelFetch != nil || model.cloud.listening || model.cloud.back != nil {
-            HStack(alignment: .top, spacing: 14) {
-                HStack(spacing: 6) {
-                    BreathingDot(size: 6)
-                    Text("此刻").font(.system(size: 11, weight: .bold)).foregroundStyle(Palette.accentInk)
-                }
-                .frame(width: 52, alignment: .leading).padding(.top, 2)
-                VStack(alignment: .leading, spacing: 3) {
-                    Text(src).font(.system(size: 13)).foregroundStyle(Palette.secondary)
-                        .lineLimit(2).truncationMode(.head)
-                    if !model.liveTranslation.isEmpty, model.languageAsk.isEmpty {
-                        Text(model.liveTranslation).font(.system(size: 15)).foregroundStyle(Palette.ink)
-                            .lineLimit(2).truncationMode(.head)
-                    }
-                    LanguageNotice(model: model).padding(.top, 4)
-                }
-                Spacer(minLength: 0)
-            }
-            .padding(.horizontal, 24).padding(.vertical, 12)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Palette.accentWash)
-            .overlay(alignment: .top) { Rectangle().fill(Palette.accentPale).frame(height: 1) }
-        }
     }
 
     private func tabsRow(_ s: Session) -> some View {
@@ -1366,12 +1340,18 @@ struct MainWindowView: View {
                             .padding(.bottom, 10)
                     }
                     ForEach(s.lines) { l in
-                        lineRow(l, speaker: speakers[l.id], label: speakers.isEmpty || settings.speakerEveryLine || starts.contains(l.id), voices: !speakers.isEmpty, place: both, in: s,
-                                current: l.id == playingLine, terms: terms, found: l.id == found)
-                            .contextMenu {
-                                Button(L("改这句…")) { editingStart = l.shown; editingLine = l.id }
-                                if !speakers.isEmpty, l.speaker == "them" { assignMenu(s, l, voices) }
-                            }
+                        LineRow(model: model, click: wordClick, line: l, speaker: speakers[l.id],
+                                label: speakers.isEmpty || settings.speakerEveryLine || starts.contains(l.id),
+                                voices: !speakers.isEmpty, place: both, showAssign: !speakers.isEmpty && l.speaker == "them",
+                                sessionID: s.id, liveSession: s.id == store.liveID, hasSource: s.sourceFile != nil,
+                                names: SpeakerLabels.names(s), numbers: voices,
+                                current: l.id == playingLine, playing: player.playing, terms: terms, found: l.id == found,
+                                view: view, playable: player.sessionID == s.id && player.ready,
+                                editing: editingLine == l.id, editingStart: editingStart,
+                                speakerMemory: settings.speakerMemory,
+                                onEdit: { shown, id in editingStart = shown; editingLine = id },
+                                onPlay: { t in player.play(from: t) },
+                                onDone: { editingLine = nil })
                             .id(l.id)
                     }
                 }
@@ -1440,17 +1420,54 @@ struct MainWindowView: View {
         }
     }
 
-    private func lineRow(_ l: TranscriptLine, speaker: Int? = nil, label: Bool = true, voices: Bool = false, place: Bool = false, in shownSession: Session? = nil, current: Bool = false,
-                         terms: [String] = [], found: Bool = false) -> some View {
-        let me = l.speaker == "me"
-        let playable = shownSession.map { player.sessionID == $0.id && player.ready } ?? false
-        let hovered = playable && hoveredLine == l.id && editingLine != l.id
+}
+
+struct LineRow: View, Equatable {
+    static func == (a: Self, b: Self) -> Bool {
+        a.line == b.line && a.speaker == b.speaker && a.label == b.label && a.voices == b.voices
+            && a.place == b.place && a.showAssign == b.showAssign && a.sessionID == b.sessionID
+            && a.liveSession == b.liveSession && a.hasSource == b.hasSource && a.names == b.names
+            && a.numbers == b.numbers && a.current == b.current && a.playing == b.playing
+            && a.terms == b.terms && a.found == b.found && a.view == b.view && a.playable == b.playable
+            && a.editing == b.editing && a.editingStart == b.editingStart && a.speakerMemory == b.speakerMemory
+    }
+
+    let model: AppModel
+    let click: WordClick
+    let line: TranscriptLine
+    let speaker: Int?
+    let label: Bool
+    let voices: Bool
+    let place: Bool
+    let showAssign: Bool
+    let sessionID: String
+    let liveSession: Bool
+    let hasSource: Bool
+    let names: [Int: String]
+    let numbers: [Int: Int]
+    let current: Bool
+    let playing: Bool
+    let terms: [String]
+    let found: Bool
+    let view: String
+    let playable: Bool
+    let editing: Bool
+    let editingStart: String
+    let speakerMemory: Bool
+    let onEdit: (String, String) -> Void
+    let onPlay: (Double) -> Void
+    let onDone: () -> Void
+    @State private var isHovered = false
+
+    var body: some View {
+        let me = line.speaker == "me"
+        let hovered = playable && isHovered && !editing
         return HStack(alignment: .top, spacing: 16) {
             if playable {
-                Button { player.play(from: l.t) } label: {
+                Button { onPlay(line.t) } label: {
                     HStack(spacing: 3) {
                         if hovered { Image(systemName: "play.fill").font(.system(size: 8)) }
-                        Text(TranscriptExport.clock(l.t))
+                        Text(TranscriptExport.clock(line.t))
                             .font(.system(size: 12, weight: current || hovered ? .semibold : .regular).monospacedDigit())
                     }
                     .foregroundStyle(current || hovered ? Palette.accent : Palette.link)
@@ -1458,34 +1475,34 @@ struct MainWindowView: View {
                 }
                 .buttonStyle(.plain).help(L("从这里播放"))
             } else {
-                Text(TranscriptExport.clock(l.t))
+                Text(TranscriptExport.clock(line.t))
                     .font(.system(size: 12).monospacedDigit()).foregroundStyle(Palette.tertiary)
                     .frame(width: 52, alignment: .leading).padding(.top, 1)
             }
             VStack(alignment: .leading, spacing: 5) {
                 HStack(spacing: 6) {
                     if !label {
-                    } else if voices, !me, let s = shownSession {
+                    } else if voices, !me {
                         Menu {
-                            if let v = l.voice {
-                                Button(L("标记人名…")) { model.promptSpeakerName(session: s.id, voice: v) }
-                                if model.settings.speakerMemory, s.id != model.store.liveID {
-                                    Button(L("记住这个声音…")) { model.rememberSpeaker(session: s.id, voice: v) }
+                            if let v = line.voice {
+                                Button(L("标记人名…")) { model.promptSpeakerName(session: sessionID, voice: v) }
+                                if speakerMemory, !liveSession {
+                                    Button(L("记住这个声音…")) { model.rememberSpeaker(session: sessionID, voice: v) }
                                 }
                                 Divider()
                             }
-                            assignMenu(s, l, SpeakerLabels.voiceNumbers(s))
+                            Self.assignSection(numbers, names, line, sessionID, model)
                         } label: {
                             if let speaker { SpeakerTag(number: speaker) } else { UnknownSpeakerTag() }
                         }
                         .menuStyle(.borderlessButton).menuIndicator(.visible).fixedSize()
                         .help(L("这句是谁说的"))
                     } else if let speaker { SpeakerTag(number: speaker) }
-                    else if let s = shownSession, let v = l.voice {
+                    else if let v = line.voice {
                         Menu {
-                            Button(L("标记人名…")) { model.promptSpeakerName(session: s.id, voice: v) }
-                            if model.settings.speakerMemory, s.id != model.store.liveID {
-                                Button(L("记住这个声音…")) { model.rememberSpeaker(session: s.id, voice: v) }
+                            Button(L("标记人名…")) { model.promptSpeakerName(session: sessionID, voice: v) }
+                            if speakerMemory, !liveSession {
+                                Button(L("记住这个声音…")) { model.rememberSpeaker(session: sessionID, voice: v) }
                             }
                         } label: {
                             HStack(spacing: 3) {
@@ -1497,61 +1514,106 @@ struct MainWindowView: View {
                         .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
                         .help(L("标记这个人叫什么"))
                     }
-                    else if shownSession?.sourceFile == nil {
+                    else if !hasSource {
                         if me { MeTag() } else {
                             Text("对方").font(.system(size: 11, weight: .semibold)).foregroundStyle(Palette.secondary)
                         }
                     }
-                    if place, label, !me { PlaceTag(line: l) }
+                    if place, label, !me { PlaceTag(line: line) }
                 }
-                if editingLine == l.id, let s = shownSession {
-                    LineEditor(line: l, session: s.id, fixes: model.fixes, start: editingStart) { editingLine = nil }
+                if editing {
+                    LineEditor(line: line, session: sessionID, fixes: model.fixes, start: editingStart, onDone: onDone)
                 } else if view != "dst" {
-                    Text(TranscriptSearch.highlighted(TranscriptParagraphs.joinFixed([l]), terms, current: found))
+                    Text(TranscriptSearch.highlighted(TranscriptParagraphs.joinFixed([line]), terms, current: found))
                         .font(.system(size: view == "src" ? 15 : 13))
                         .foregroundStyle(view == "src" ? Palette.ink : Palette.tertiary)
                         .lineSpacing(2)
                         .textSelection(.enabled)
                 }
                 if view != "src" {
-                    Text(l.dst.map { TranscriptSearch.highlighted(AttributedString($0), terms, current: found) } ?? AttributedString(L("翻译中…")))
+                    Text(line.dst.map { TranscriptSearch.highlighted(AttributedString($0), terms, current: found) } ?? AttributedString(L("翻译中…")))
                         .font(.system(size: 15)).lineSpacing(3)
-                        .foregroundStyle(l.dst == nil ? Palette.tertiary : Palette.ink)
+                        .foregroundStyle(line.dst == nil ? Palette.tertiary : Palette.ink)
                         .textSelection(.enabled)
                 }
-                if hoveredLine == l.id, editingLine != l.id, let s = shownSession {
+                if hovered {
                     HStack(spacing: 8) {
-                        let fixed = (l.fixes ?? []).filter(\.applied).map { (l.id, $0) }
-                        if !fixed.isEmpty { FixedWords(fixes: fixed) { id, f in model.fixes.revert(f, lineID: id, in: s.id) } }
-                        Button(L("改这句…")) { editingStart = l.shown; editingLine = l.id }
+                        let fixed = (line.fixes ?? []).filter(\.applied).map { (line.id, $0) }
+                        if !fixed.isEmpty { FixedWords(fixes: fixed) { id, f in model.fixes.revert(f, lineID: id, in: sessionID) } }
+                        Button(L("改这句…")) { onEdit(line.shown, line.id) }
                             .buttonStyle(.plain).font(.system(size: 11, weight: .medium)).foregroundStyle(Palette.link)
                     }
                     .padding(.top, 2)
                 }
             }
             Spacer(minLength: 0)
-            PlayingBars(on: current && player.playing).frame(width: 14).padding(.top, 4)
+            PlayingBars(on: current && playing).frame(width: 14).padding(.top, 4)
         }
         .padding(.vertical, 12)
         .contentShape(Rectangle())
-        .onHover { inside in if inside { hoveredLine = l.id } else if hoveredLine == l.id { hoveredLine = nil } }
-        .onTapGesture { if playable, editingLine != l.id { player.play(from: l.t) } }
+        .onHover { inside in
+            isHovered = inside
+            click.hoveredID = inside ? line.id : (click.hoveredID == line.id ? nil : click.hoveredID)
+        }
+        .onTapGesture { if playable, !editing { onPlay(line.t) } }
+        .contextMenu {
+            Button(L("改这句…")) { onEdit(line.shown, line.id) }
+            if showAssign { Self.assignSection(numbers, names, line, sessionID, model) }
+        }
         .background(RoundedRectangle(cornerRadius: 10).fill(current ? Palette.accentPale : hovered ? Palette.raised : .clear)
             .padding(.horizontal, -10))
         .animation(.easeOut(duration: 0.2), value: current)
     }
-}
 
-extension MainWindowView {
     @ViewBuilder
-    func assignMenu(_ s: Session, _ l: TranscriptLine, _ voices: [Int: Int]) -> some View {
-        let names = SpeakerLabels.names(s)
+    private static func assignSection(_ numbers: [Int: Int], _ names: [Int: String], _ line: TranscriptLine, _ sessionID: String, _ model: AppModel) -> some View {
         Section("这句是谁说的") {
-            ForEach(voices.sorted { $0.value < $1.value }, id: \.key) { v, n in
-                Button(SpeakerLabels.label(n, names) + (l.voice == v ? " ✓" : "")) {
-                    model.assignLines(session: s.id, [l.id], to: v)
+            ForEach(numbers.sorted { $0.value < $1.value }, id: \.key) { v, n in
+                Button(SpeakerLabels.label(n, names) + (line.voice == v ? " ✓" : "")) {
+                    model.assignLines(session: sessionID, [line.id], to: v)
                 }
             }
+        }
+    }
+}
+
+struct MainShowWatcher: View {
+    @ObservedObject var model: AppModel
+    let onShow: (String?) -> Void
+
+    var body: some View {
+        Color.clear.frame(width: 0, height: 0)
+            .onChange(of: model.mainShow) { _, show in onShow(show) }
+    }
+}
+
+struct LiveNowStrip: View {
+    @ObservedObject var model: AppModel
+
+    var body: some View {
+        let src = model.liveSource.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !src.isEmpty || !model.languageAsk.isEmpty || model.modelFetch != nil || model.cloud.listening || model.cloud.back != nil {
+            HStack(alignment: .top, spacing: 14) {
+                HStack(spacing: 6) {
+                    BreathingDot(size: 6)
+                    Text("此刻").font(.system(size: 11, weight: .bold)).foregroundStyle(Palette.accentInk)
+                }
+                .frame(width: 52, alignment: .leading).padding(.top, 2)
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(src).font(.system(size: 13)).foregroundStyle(Palette.secondary)
+                        .lineLimit(2).truncationMode(.head)
+                    if !model.liveTranslation.isEmpty, model.languageAsk.isEmpty {
+                        Text(model.liveTranslation).font(.system(size: 15)).foregroundStyle(Palette.ink)
+                            .lineLimit(2).truncationMode(.head)
+                    }
+                    LanguageNotice(model: model).padding(.top, 4)
+                }
+                Spacer(minLength: 0)
+            }
+            .padding(.horizontal, 24).padding(.vertical, 12)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(Palette.accentWash)
+            .overlay(alignment: .top) { Rectangle().fill(Palette.accentPale).frame(height: 1) }
         }
     }
 }
@@ -1804,6 +1866,7 @@ extension Notification.Name {
 }
 
 final class WordClick {
+    var hoveredID: String?
     private var monitor: Any?
 
     func install(line: @escaping () -> String?, play: @escaping (String) -> Void) {
