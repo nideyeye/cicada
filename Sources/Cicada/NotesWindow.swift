@@ -725,7 +725,7 @@ struct NotesWindowView: View {
         } else if engine.state == .noKey || engine.state == .invalidKey {
             Spacer()
         } else if (live && heard > 0 && engine.state == .updating)
-                    || (session != nil && engine.generatingID == session?.id) {
+                    || (session.map({ engine.settling($0.id) }) ?? false) {
             ScrollView {
                 NotesGeneratingView(heard: heard).padding(.horizontal, 24).padding(.vertical, 12)
             }

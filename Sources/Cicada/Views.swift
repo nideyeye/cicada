@@ -1630,7 +1630,7 @@ struct SessionNotesView: View {
 
     private var live: Bool { session.id == model.store.liveID }
     private var notes: MeetingNotes? { live ? engine.notes : session.notes }
-    private var generating: Bool { engine.generatingID == session.id }
+    private var generating: Bool { engine.settling(session.id) }
 
     var body: some View {
         ScrollViewReader { proxy in
