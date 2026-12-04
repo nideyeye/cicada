@@ -121,6 +121,7 @@ struct AISettingsView: View {
         return SettingsRow(title: L("语音和文字只发给你的服务"), detail: detail, divider: false) {
             Toggle("语音和文字只发给你的服务", isOn: Binding(get: { settings.aiCustomOnly }, set: {
                 settings.aiCustomOnly = $0
+                if $0 { settings.aiTranslateGoogle = false }
                 model.applyAIService()
             }))
             .toggleStyle(.switch).labelsHidden().controlSize(.small).tint(Palette.ink)
@@ -162,7 +163,19 @@ struct AISettingsView: View {
                       trailingColor: check.failure != nil || notesDown ? Palette.error : check.slow ? Palette.warn : Palette.tertiary)
         if open.contains("text") {
             VStack(alignment: .leading, spacing: 8) {
-                groupTitle(L("翻译"))
+                HStack {
+                    groupTitle(L("翻译"))
+                    Spacer()
+                    Segments(options: [("ai", L("大模型")), ("google", "Google")], value: settings.aiTranslateGoogle ? "google" : "ai") {
+                        settings.aiTranslateGoogle = $0 == "google"
+                        if settings.aiTranslateGoogle { settings.aiCustomOnly = false }
+                        model.applyAIService()
+                    }
+                }
+                if settings.aiTranslateGoogle {
+                    Text("整句也用免费的 Google 翻译，不再调用这里的服务。").font(.system(size: 11)).foregroundStyle(Palette.tertiary)
+                        .fixedSize(horizontal: false, vertical: true).padding(.leading, 42)
+                }
                 field(L("地址"), "http://192.168.1.20:8000/v1", $baseDraft)
                 if !baseDraft.isEmpty, AIProvider.customBase(baseDraft) == nil {
                     Text("地址要用 https；这台 Mac 和局域网里的服务可以用 http。").font(.system(size: 11)).foregroundStyle(Palette.error)
@@ -681,6 +694,7 @@ struct AISettingsView: View {
         let down = ling.hasKey && [.unreachable, .badAddress, .invalidKey, .mgmtKey, .noCredit].contains(reason)
         let on = ling.usable && !down
         let textOn = on && reason != .noModel
+        let googleOnly = settings.aiTranslateGoogle
         let notesOn = textOn && reason != .noJSON
         let uses = L("用 \(name)")
         let later = down ? (reason == .unreachable ? L("连上 \(name) 后可用") : L("换好 key 后可用")) : L("填好 key 后可用")
@@ -690,7 +704,9 @@ struct AISettingsView: View {
             usageRow(L("实时纪要"), tag: notesOn ? uses : ling.hasKey ? L("暂不可用") : L("需要 key"), style: notesOn ? .ok : .off,
                      note: notesOn ? L("会中每 45 秒更新") : reason == .noJSON ? L("这个服务不支持 JSON") : reason == .noModel ? L("换一个模型后可用") : later)
         }
-        if Recognition.cloudOnly {
+        if googleOnly {
+            usageRow(L("翻译"), tag: "Google", style: .ok, note: L("整句都用 Google，不花钱"))
+        } else if Recognition.cloudOnly {
             usageRow(L("翻译"), tag: textOn ? uses : ling.hasKey ? L("暂不可用") : L("需要 key"), style: textOn ? .ok : .off,
                      note: textOn ? L("随语音识别一步翻出；不行时换 Google") : later)
         } else if !textOn, model.translationHealth.googleDown {
@@ -701,7 +717,7 @@ struct AISettingsView: View {
                                   : ling.hasKey ? L("先用 Google 翻译") : L("没有 key 时照常可用"))
         }
         if !Recognition.cloudOnly {
-            let fixOn = textOn && settings.fixMisheard
+            let fixOn = textOn && !googleOnly && settings.fixMisheard
             usageRow(L("改正听错的词"), tag: fixOn ? uses : textOn ? L("已关") : ling.hasKey ? L("暂不可用") : L("需要 key"),
                      style: fixOn ? .ok : .off,
                      note: fixOn ? L("随翻译一起发，几乎不多花") : textOn ? L("在“词表”里打开") : later)

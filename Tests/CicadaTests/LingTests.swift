@@ -355,4 +355,36 @@ final class LingStub: URLProtocol, @unchecked Sendable {
             #expect(b.timeIntervalSince(a) >= 0.55)
         }
     }
+
+    // MARK: Translation engine
+
+    private func translator() -> TranslationService {
+        let config = URLSessionConfiguration.ephemeral
+        config.protocolClasses = [LingStub.self]
+        let t = TranslationService(ling: LingClient())
+        t.ling.session = URLSession(configuration: config)
+        return t
+    }
+
+    @Test func sentencesSkipTheServiceWhenTranslationIsGoogleOnly() async {
+        AIKey.save("sk-llmoff-0000000000")
+        let t = translator()
+        #expect(t.ling.usable)
+        t.llmOff = true
+        t.simulateGoogleDown = true
+        LingStub.reset(200, LingStub.chatReply("周五发货"))
+        var trace = TranslateTrace()
+        #expect(await t.translate("We ship on Friday", source: "en-US", target: "zh-CN", kind: .sentence, trace: trace) == nil)
+        #expect(trace.attempts.map(\.provider) == ["google", "apple"] && LingStub.seen.isEmpty)
+    }
+
+    @Test func sentencesStillAskTheServiceByDefault() async {
+        AIKey.save("sk-llmoff-0000000000")
+        let t = translator()
+        t.simulateGoogleDown = true
+        LingStub.reset(401, "{}")
+        var trace = TranslateTrace()
+        #expect(await t.translate("We ship on Friday", source: "en-US", target: "zh-CN", kind: .sentence, trace: trace) == nil)
+        #expect(trace.attempts.map(\.provider) == ["ling", "google", "apple"] && LingStub.seen.count == 1)
+    }
 }

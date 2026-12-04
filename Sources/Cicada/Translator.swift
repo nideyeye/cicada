@@ -109,6 +109,8 @@ final class TranslationService {
 
     var simulateGoogleDown = false
 
+    var llmOff = false
+
     var googleOff = false {
         didSet {
             guard googleOff != oldValue else { return }
@@ -160,7 +162,7 @@ final class TranslationService {
             trace?.attempts.append(.init(provider: ling.provider.id.rawValue, seconds: 0, failure: "simulated"))
             return nil
         }
-        if kind != .draft, ling.usable, lingWorthTrying() {
+        if kind != .draft, !llmOff, ling.usable, lingWorthTrying() {
             let started = Date()
             let (out, failure) = await viaLing(text, source: source, target: target, kind: kind, trace: trace)
             trace?.attempts.append(.init(provider: ling.provider.id.rawValue, seconds: Date().timeIntervalSince(started),

@@ -123,6 +123,9 @@ final class AppSettings: ObservableObject {
     @Published var aiCustomOnly: Bool {
         didSet { save() }
     }
+    @Published var aiTranslateGoogle: Bool {
+        didSet { save() }
+    }
 
     var provider: AIProvider { AIProvider.named(aiProvider) }
 
@@ -254,6 +257,7 @@ final class AppSettings: ObservableObject {
         aiCustomHearBase = defaults.string(forKey: "aiCustomHearBase") ?? ""
         aiCustomRecognize = defaults.bool(forKey: "aiCustomRecognize")
         aiCustomOnly = defaults.bool(forKey: "aiCustomOnly")
+        aiTranslateGoogle = defaults.bool(forKey: "aiTranslateGoogle")
         aiCustomNotesOwn = defaults.bool(forKey: "aiCustomNotesOwn")
         aiCustomNotesBase = defaults.string(forKey: "aiCustomNotesBase") ?? ""
         displayMode = defaults.string(forKey: "displayMode") ?? "notes"
@@ -317,6 +321,7 @@ final class AppSettings: ObservableObject {
         defaults.set(aiCustomHearBase, forKey: "aiCustomHearBase")
         defaults.set(aiCustomRecognize, forKey: "aiCustomRecognize")
         defaults.set(aiCustomOnly, forKey: "aiCustomOnly")
+        defaults.set(aiTranslateGoogle, forKey: "aiTranslateGoogle")
         defaults.set(aiCustomNotesOwn, forKey: "aiCustomNotesOwn")
         defaults.set(aiCustomNotesBase, forKey: "aiCustomNotesBase")
         defaults.set(displayMode, forKey: "displayMode")

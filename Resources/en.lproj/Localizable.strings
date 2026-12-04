@@ -74,6 +74,9 @@
 "随语音识别一步翻出；不行时换 Google" = "Translated together with transcription; falls back to Google";
 "连不上" = "Unreachable";
 "填好 key 后用 %@ 翻译" = "Enter a key to translate with %@";
+"大模型" = "AI model";
+"整句都用 Google，不花钱" = "Sentences go through Google — free";
+"整句也用免费的 Google 翻译，不再调用这里的服务。" = "Full sentences are translated by free Google too; this service isn't called for translation";
 "整句用它；不行时换 Google、本机" = "Used for full sentences; falls back to Google, then on-device";
 "整句用它；不行时换 Google" = "Used for full sentences; falls back to Google";
 "先用 Google 翻译" = "Google Translate for now";

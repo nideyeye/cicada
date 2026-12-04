@@ -1087,7 +1087,8 @@ final class AppModel: ObservableObject {
             return id.rawValue
         }
         Recognition.serverPreferred = c.transcribes
-        translator.googleOff = c.provider.id == .custom && settings.aiCustomOnly
+        translator.llmOff = settings.aiTranslateGoogle
+        translator.googleOff = !settings.aiTranslateGoogle && c.provider.id == .custom && settings.aiCustomOnly
         ling.reconfigure()
         listen.aiServiceChanged()
         roomListen.aiServiceChanged()
