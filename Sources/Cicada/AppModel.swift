@@ -111,7 +111,11 @@ final class AppModel: ObservableObject {
     lazy var notes = NotesEngine(ling: ling, store: store)
     lazy var folderExport = FolderExporter(store: store, settings: settings)
     lazy var notesWindow = NotesWindowController(model: self)
-    lazy var importer = FileImporter(store: store, settings: settings, translator: translator, profiles: profiles)
+    lazy var importer: FileImporter = {
+        let i = FileImporter(store: store, settings: settings, translator: translator, profiles: profiles)
+        i.bias = { [weak self] in self?.biasWords() ?? [] }
+        return i
+    }()
     let vocabulary = Vocabulary(url: Vocabulary.defaultURL)
     lazy var fixes = LiveFixes(store: store, vocabulary: vocabulary, settings: settings)
     let sample = SamplePlayer()

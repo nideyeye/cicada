@@ -34,6 +34,7 @@ final class FileImporter: ObservableObject {
     var hearFailures = 0
 
     var onFinished: ((_ sessionID: String) -> Void)?
+    var bias: (() -> [String])?
 
     let store: SessionStore
     let settings: ImportSettings
@@ -191,7 +192,10 @@ final class FileImporter: ObservableObject {
                 let transcriber = SpeechTranscriber(locale: Locale(identifier: lang.locale), transcriptionOptions: [],
                                                     reportingOptions: [], attributeOptions: [.audioTimeRange])
                 let file = try AVAudioFile(forReading: pcm)
-                let analyzer = try await SpeechAnalyzer(inputAudioFile: file, modules: [transcriber], finishAfterFile: true)
+                let ctx = AnalysisContext()
+                let words = bias?() ?? []
+                if !words.isEmpty { ctx.contextualStrings[.general] = words }
+                let analyzer = try await SpeechAnalyzer(inputAudioFile: file, modules: [transcriber], analysisContext: ctx, finishAfterFile: true)
                 self.analyzer = analyzer
                 for try await result in transcriber.results {
                     guard !Task.isCancelled, store.session(job.id) != nil else { break }
