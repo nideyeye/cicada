@@ -792,7 +792,7 @@ final class TeeStream: RecognitionStream, @unchecked Sendable {
 
     func finalize(through seconds: Double) async throws {
         try await live.finalize(through: seconds)
-        try await record.finalize(through: seconds)
+        do { try await record.finalize(through: seconds) } catch { debugLog("record track finalize: \(error)") }
     }
 
     func finish() async {

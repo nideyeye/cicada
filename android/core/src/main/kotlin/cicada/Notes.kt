@@ -18,6 +18,7 @@ class NotesEngine(private val ling: LingClient, private val store: SessionStore)
     private var pendingFinal: String? = null
     private var finalId: String? = null
     private var lastAttempt = 0L
+    private var failures = 0
     private val listeners = mutableListOf<() -> Unit>()
 
     @Volatile var notes = MeetingNotes(); private set
@@ -42,6 +43,7 @@ class NotesEngine(private val ling: LingClient, private val store: SessionStore)
             notes = store.get(id)?.notes ?: MeetingNotes()
             status = if (ling.hasKey) State.Idle else State.NoKey
             lastAttempt = System.currentTimeMillis()
+            failures = 0
             tick?.cancel(false)
             tick = timer.scheduleWithFixedDelay({ tick() }, 5, 5, TimeUnit.SECONDS)
         }
@@ -80,7 +82,7 @@ class NotesEngine(private val ling: LingClient, private val store: SessionStore)
             val s = store.get(id) ?: return
             if (s.lines.size <= notes.covered) return
             val since = (System.currentTimeMillis() - lastAttempt) / 1000.0
-            val due = if (notes.isEmpty) s.lines.size >= 3 || since > 20 else since >= INTERVAL
+            val due = if (failures > 0) since >= retryAfter(failures) else if (notes.isEmpty) s.lines.size >= 3 || since > 20 else since >= INTERVAL
             if (!due) return
             id
         }
@@ -106,7 +108,8 @@ class NotesEngine(private val ling: LingClient, private val store: SessionStore)
         }
         changed()
         try {
-            val lines = store.lines(id)
+            val all = store.lines(id)
+            val lines = if (final) all else all.take(liveEnd(base.covered, all.size))
             val from = if (final) 0 else minOf(base.covered, lines.size)
             val lang = language()
             val frozen = if (final) 0 else maxOf(0, base.topics.size - EDITABLE_TOPICS)
@@ -123,7 +126,8 @@ class NotesEngine(private val ling: LingClient, private val store: SessionStore)
                 Log.d("notes: ${if (final) "final" else "live"} reply not in $lang (attempt $attempt), dropped")
             }
             if (next == null) {
-                Log.d("notes: no usable reply, kept the previous notes")
+                if (!final) synchronized(gate) { failures++ }
+                Log.d("notes: no usable reply, kept the previous notes, next try in ${retryAfter(failures).toInt()} s")
                 status = State.Failed
                 return
             }
@@ -135,7 +139,7 @@ class NotesEngine(private val ling: LingClient, private val store: SessionStore)
             next.covered = lines.size
             next.updatedAt = Instant.now()
             next.final = final
-            synchronized(gate) { if (id == shownId) notes = next }
+            synchronized(gate) { if (id == shownId) notes = next; if (!final) failures = 0 }
             store.setNotes(id, next)
             status = State.Idle
             Log.d("notes: ${if (final) "final" else "live"} update ${lines.size - from} new lines -> ${next.topics.size} topics, ${next.terms.size} terms")
@@ -146,9 +150,11 @@ class NotesEngine(private val ling: LingClient, private val store: SessionStore)
                 LingException.Kind.NoKey -> State.NoKey
                 else -> State.Failed
             }
+            if (!final && status == State.Failed) synchronized(gate) { failures++ }
             Log.d("notes: update failed ${e.message}")
         } catch (e: Exception) {
             status = State.Failed
+            if (!final) synchronized(gate) { failures++ }
             Log.d("notes: update failed ${e.javaClass.simpleName}")
         } finally {
             val queued = synchronized(gate) { inFlight = false; if (final) finalId = null; pendingFinal.also { pendingFinal = null } }
@@ -208,6 +214,11 @@ class NotesEngine(private val ling: LingClient, private val store: SessionStore)
 
     companion object {
         const val INTERVAL = 45.0
+        const val LIVE_BATCH = 60
+
+        fun retryAfter(failures: Int): Double = INTERVAL * (1 shl (failures - 1).coerceIn(0, 3))
+
+        fun liveEnd(covered: Int, count: Int): Int = minOf(count, minOf(covered, count) + LIVE_BATCH)
         const val MAX_TOPICS = 8
         const val LIVE_MAX_TOPICS = 12
         const val TOPIC_SUMMARY_LIMIT = 160

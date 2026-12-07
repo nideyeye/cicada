@@ -11,6 +11,16 @@ import Testing
         (0..<n).map { TranscriptLine(id: "l\($0)", t: Double($0 * 10), speaker: "them", src: "line \($0)", dst: nil, srcLang: "zh-CN", dstLang: "en") }
     }
 
+    @Test func failedLiveUpdatesWaitLongerEachTime() {
+        #expect((1...5).map { NotesEngine.retryAfter($0) } == [45, 90, 180, 360, 360])
+    }
+
+    @Test func liveUpdateSendsAtMostOneBatchOfNewLines() {
+        #expect(NotesEngine.liveEnd(covered: 0, count: 720) == 60)
+        #expect(NotesEngine.liveEnd(covered: 700, count: 720) == 720)
+        #expect(NotesEngine.liveEnd(covered: 900, count: 720) == 720)
+    }
+
     @Test func termsKeepOnlyFormsTheRecognizerWrote() {
         var l = TranscriptLine(id: "a", t: 0, speaker: "them", src: "我们 twoty 平台", dst: nil, srcLang: "zh-CN", dstLang: "en")
         l.fixes = [LineFix(from: "平台", to: "platform")]
@@ -177,15 +187,6 @@ import Testing
         let first = FixTermsView.fixedWords(s).map(\.word)
         #expect(first == ["李雷", "Cicada", "Kubernetes", "OpenAI", "张三", "王总"])
         for _ in 0..<20 { #expect(FixTermsView.fixedWords(s).map(\.word) == first) }
-    }
-
-    @Test func failedUpdatesBackOffAndCap() {
-        #expect(NotesEngine.backoff(1) == 45)
-        #expect(NotesEngine.backoff(2) == 90)
-        #expect(NotesEngine.backoff(3) == 180)
-        #expect(NotesEngine.backoff(4) == 360)
-        #expect(NotesEngine.backoff(5) == 600)
-        #expect(NotesEngine.backoff(20) == 600)
     }
 
     @Test func longBacklogsUpdateFromANarrowWindow() {

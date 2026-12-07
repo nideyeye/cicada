@@ -176,7 +176,6 @@ It listens to the room through the microphone, and **Face-to-Face Interpreting**
 
 In rough order of priority; feel free to open an Issue for what you'd like to see. See [docs/ROADMAP.md](docs/ROADMAP.md) for details.
 
-- **Record my own speech**: Continuously listen to the microphone with echo cancellation during meetings so what you say directly is also included in records and notes.
 - **Windows code signing**: Official signing for the Windows installer to eliminate the security prompt (the Mac app is already notarized), and AI keys back in the system keychain.
 - **Speaker recognition on the other platforms**: The Mac already remembers frequent coworkers' voices and recognizes them in later meetings; Windows, Linux and Android come next.
 - **Notes without a key**: Generate meeting notes on supported Macs using Apple's on-device models.

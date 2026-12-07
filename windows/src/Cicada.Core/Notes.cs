@@ -8,6 +8,9 @@ public sealed class NotesEngine
     public enum State { Idle, Updating, NoKey, InvalidKey, RateLimited, Unreachable, Failed }
 
     public const double Interval = 45;
+    public const int LiveBatch = 60;
+    public static double RetryAfter(int failures) => Interval * (1 << Math.Min(Math.Max(failures - 1, 0), 3));
+    public static int LiveEnd(int covered, int count) => Math.Min(count, Math.Min(covered, count) + LiveBatch);
     readonly LingClient ling;
     readonly SessionStore store;
     readonly object gate = new();
@@ -15,13 +18,14 @@ public sealed class NotesEngine
     bool inFlight;
     string? pendingFinal;
     DateTime lastAttempt = DateTime.MinValue;
+    int failures;
     string? writtenIn;
     Timer? timer;
 
     public MeetingNotes Notes { get; private set; } = new();
     public State Status { get; private set; } = State.Idle;
     public void SimulateStatus(string state) { Status = Enum.TryParse<State>(state, true, out var s) ? s : State.Idle; Changed?.Invoke(); }
-    public DateTime? NextUpdate { get { lock (gate) return sessionId is null || Notes.IsEmpty || inFlight ? null : lastAttempt.AddSeconds(Interval); } }
+    public DateTime? NextUpdate { get { lock (gate) return sessionId is null || Notes.IsEmpty || inFlight ? null : lastAttempt.AddSeconds(failures > 0 ? RetryAfter(failures) : Interval); } }
     public string? ShownId { get; private set; }
     public Func<string> Language { get; set; } = () => "Simplified Chinese";
     public event Action? Changed;
@@ -39,6 +43,7 @@ public sealed class NotesEngine
             Notes = store.Get(id)?.Notes ?? new MeetingNotes();
             Status = ling.HasKey ? State.Idle : State.NoKey;
             lastAttempt = DateTime.UtcNow;
+            failures = 0;
         }
         timer?.Dispose();
         timer = new Timer(_ => Tick(), null, TimeSpan.FromSeconds(5), TimeSpan.FromSeconds(5));
@@ -93,7 +98,7 @@ public sealed class NotesEngine
             var s = store.Get(id);
             if (s is null || s.Lines.Count <= Notes.Covered) return;
             var since = (DateTime.UtcNow - lastAttempt).TotalSeconds;
-            bool due = Notes.IsEmpty ? s.Lines.Count >= 3 || since > 20 : since >= Interval;
+            bool due = failures > 0 ? since >= RetryAfter(failures) : Notes.IsEmpty ? s.Lines.Count >= 3 || since > 20 : since >= Interval;
             if (!due) return;
         }
         _ = Update(id, final: false);
@@ -120,10 +125,10 @@ public sealed class NotesEngine
         Changed?.Invoke();
         try
         {
-            var lines = session.Lines.ToList();
             var lang = Language();
             bool fresh = !final && writtenIn is not null && writtenIn != lang;
             if (fresh) { baseNotes = new MeetingNotes(); Log.Debug($"notes: language now {lang}, rewriting"); }
+            var lines = final || fresh ? session.Lines.ToList() : session.Lines.Take(LiveEnd(baseNotes.Covered, session.Lines.Count)).ToList();
             int from = final ? 0 : Math.Min(baseNotes.Covered, lines.Count);
             var names = SpeakerLabels.Voices ? SpeakerLabels.Names(session) : null;
             var startedAt = lines.FirstOrDefault()?.T ?? 0;
@@ -140,7 +145,8 @@ public sealed class NotesEngine
             }
             if (next is null)
             {
-                Log.Debug("notes: no usable reply, kept the previous notes");
+                if (!final) lock (gate) failures++;
+                Log.Debug($"notes: no usable reply, kept the previous notes, next try in {RetryAfter(failures)} s");
                 Status = State.Failed;
                 return;
             }
@@ -152,7 +158,7 @@ public sealed class NotesEngine
             next.Covered = lines.Count;
             next.UpdatedAt = DateTimeOffset.Now;
             next.Final = final;
-            lock (gate) { if (id == ShownId) Notes = next; writtenIn = lang; }
+            lock (gate) { if (id == ShownId) Notes = next; writtenIn = lang; if (!final) failures = 0; }
             store.SetNotes(id, next);
             Status = State.Idle;
             Log.Debug($"notes: {(final ? "final" : "live")} update {lines.Count - from} new lines -> {next.Topics.Count} topics, {next.Terms.Count} terms");
@@ -167,6 +173,7 @@ public sealed class NotesEngine
                 LingException.Kind.Network or LingException.Kind.Timeout => State.Unreachable,
                 _ => State.Failed,
             };
+            if (!final && Status == State.Failed) lock (gate) failures++;
             Log.Debug($"notes: update failed {e.Message}");
         }
         finally

@@ -569,6 +569,10 @@ object Tests {
         equal(null, n.todos[0].owner, "empty owner is none")
         equal("Strip", n.terms[0].heard.joinToString(","), "the correct spelling isn't a mishearing")
         equal(null, NotesEngine.parse("not json", emptyList(), 0.0), "garbage")
+        equal(listOf(45.0, 90.0, 180.0, 360.0, 360.0), (1..5).map { NotesEngine.retryAfter(it) }, "failed live updates wait longer each time")
+        equal(60, NotesEngine.liveEnd(0, 720), "a live update sends at most one batch of new lines")
+        equal(720, NotesEngine.liveEnd(700, 720), "the last batch ends at the newest line")
+        equal(720, NotesEngine.liveEnd(900, 720), "covered past the end stays at the end")
         equal(null, NotesEngine.parse("{}", emptyList(), 0.0), "empty notes")
     }
 

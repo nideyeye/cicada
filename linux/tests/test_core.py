@@ -516,6 +516,14 @@ class Segmenting(Base):
 
 
 class Notes(Base):
+    def test_failed_live_updates_wait_longer_each_time(self):
+        self.assertEqual([notesmod.retry_after(n) for n in range(1, 6)], [45, 90, 180, 360, 360])
+
+    def test_live_update_sends_at_most_one_batch_of_new_lines(self):
+        self.assertEqual(notesmod.live_end(0, 720), 60)
+        self.assertEqual(notesmod.live_end(700, 720), 720)
+        self.assertEqual(notesmod.live_end(900, 720), 720)
+
     def test_terms_keep_their_place(self):
         terms = lambda names: [NoteTerm(n) for n in names.split(",")]
         self.assertEqual([t.name for t in NoteTerm.keeping_order(terms("A,B,C"), terms("C,D,A,B"))], ["A", "B", "C", "D"])

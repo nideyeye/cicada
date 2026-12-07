@@ -851,6 +851,10 @@ static class Tests
         Equal(null, n.Todos[0].Owner, "empty owner is none");
         Equal("Strip", string.Join(",", n.Terms[0].Heard), "the correct spelling isn't a mishearing");
         Equal(null, NotesEngine.Parse("not json", [], 0), "garbage");
+        Check(Enumerable.Range(1, 5).Select(NotesEngine.RetryAfter).SequenceEqual([45.0, 90, 180, 360, 360]), "failed live updates wait longer each time");
+        Equal(60, NotesEngine.LiveEnd(0, 720), "a live update sends at most one batch of new lines");
+        Equal(720, NotesEngine.LiveEnd(700, 720), "the last batch ends at the newest line");
+        Equal(720, NotesEngine.LiveEnd(900, 720), "covered past the end stays at the end");
         Equal(null, NotesEngine.Parse("{}", [], 0), "empty notes");
     }
 
@@ -2767,6 +2771,75 @@ static class Tests
             Equal("7,0,8,0", string.Join(",", LingClient.PcmFromWav(wav)), "the data chunk");
         }
         finally { LingClient.Spacing = old; }
+    }
+
+    sealed class Drip(byte[][] pieces, int gap, bool stall) : Stream
+    {
+        int next;
+        public override async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancel = default)
+        {
+            if (next == pieces.Length)
+            {
+                if (stall) await Task.Delay(Timeout.Infinite, cancel);
+                return 0;
+            }
+            await Task.Delay(gap, cancel);
+            var piece = pieces[next++];
+            piece.CopyTo(buffer);
+            return piece.Length;
+        }
+        public override int Read(byte[] buffer, int offset, int count) => ReadAsync(buffer.AsMemory(offset, count)).AsTask().GetAwaiter().GetResult();
+        public override bool CanRead => true;
+        public override bool CanSeek => false;
+        public override bool CanWrite => false;
+        public override long Length => throw new NotSupportedException();
+        public override long Position { get => throw new NotSupportedException(); set => throw new NotSupportedException(); }
+        public override void Flush() { }
+        public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
+        public override void SetLength(long value) => throw new NotSupportedException();
+        public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+    }
+
+    static byte[] Bytes(string s) => System.Text.Encoding.UTF8.GetBytes(s);
+
+    static Service Slow(string type, byte[][] pieces, bool stall = false) => new((_, _) => new HttpResponseMessage(HttpStatusCode.OK)
+    {
+        Content = new StreamContent(new Drip(pieces, 200, stall)) { Headers = { ContentType = new(type) } },
+    });
+
+    public static async Task SpeechKeepsGoingWhileDataKeepsArriving()
+    {
+        var old = LingClient.Spacing; LingClient.Spacing = 0;
+        var idle = LingClient.SpeechIdle; LingClient.SpeechIdle = 0.5;
+        try
+        {
+            var pcm = Slow("audio/pcm", [[1, 0], [2, 0], [3, 0], [4, 0], [5, 0], [6, 0]]);
+            var (ling, _) = Using(pcm, "openrouter");
+            var timer = System.Diagnostics.Stopwatch.StartNew();
+            Equal("1,0,2,0,3,0,4,0,5,0,6,0", await Joined(ling.Speech("Hi", null)), "raw PCM longer than the limit");
+            Check(timer.Elapsed.TotalSeconds > 0.5, "it did outlast the limit");
+            var sse = Slow("text/event-stream", Enumerable.Range(1, 6).Select(i => Bytes($"data: {{\"audio\":\"{Convert.ToBase64String([(byte)i, 0])}\"}}\n\n")).Append(Bytes("data: {\"type\":\"speech.audio.done\"}\n\n")).ToArray());
+            (ling, _) = Using(sse);
+            Equal("1,0,2,0,3,0,4,0,5,0,6,0", await Joined(ling.Speech("Hi", null)), "SSE longer than the limit");
+        }
+        finally { LingClient.Spacing = old; LingClient.SpeechIdle = idle; }
+    }
+
+    public static async Task SpeechTimesOutWhenTheServiceGoesQuiet()
+    {
+        var old = LingClient.Spacing; LingClient.Spacing = 0;
+        var idle = LingClient.SpeechIdle; LingClient.SpeechIdle = 0.5;
+        try
+        {
+            var (ling, _) = Using(Slow("audio/pcm", [[1, 0]], stall: true), "openrouter");
+            var got = new List<byte>();
+            var kind = LingException.Kind.Parse;
+            try { await foreach (var c in ling.Speech("Hi", null)) got.AddRange(c); }
+            catch (LingException e) { kind = e.Failure; }
+            Equal("1,0", string.Join(",", got), "the first chunk arrived");
+            Equal(LingException.Kind.Timeout, kind, "then silence times out");
+        }
+        finally { LingClient.Spacing = old; LingClient.SpeechIdle = idle; }
     }
 
     public static async Task NoVoiceModelMeansWindowsSpeaks()

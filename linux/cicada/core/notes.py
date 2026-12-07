@@ -14,6 +14,15 @@ from .models import Fishbone, FishboneBranch, MeetingNotes, NoteItem, NoteTerm, 
 from .support import Log, clock, written_in
 
 INTERVAL = 45.0
+LIVE_BATCH = 60
+
+
+def retry_after(failures: int) -> float:
+    return INTERVAL * (1 << min(max(failures - 1, 0), 3))
+
+
+def live_end(covered: int, count: int) -> int:
+    return min(count, min(covered, count) + LIVE_BATCH)
 IDLE, UPDATING, NO_KEY, INVALID_KEY, RATE_LIMITED, FAILED = "idle", "updating", "noKey", "invalidKey", "rateLimited", "failed"
 UNREACHABLE = "unreachable"
 
@@ -31,6 +40,7 @@ class NotesEngine:
         self._pending_final = None
         self._pending_fresh = None
         self._last_attempt = 0.0
+        self._failures = 0
         self._listeners = []
         self.notes = MeetingNotes()
         self.status = IDLE
@@ -74,6 +84,7 @@ class NotesEngine:
             self.status = IDLE if self.ling.has_key else NO_KEY
             self._sync_key()
             self._last_attempt = time.time()
+            self._failures = 0
             self._stop_ticker()
             stop = threading.Event()
 
@@ -144,7 +155,10 @@ class NotesEngine:
             if s is None or len(s.lines) <= self.notes.covered:
                 return
             since = time.time() - self._last_attempt
-            due = (len(s.lines) >= 3 or since > 20) if self.notes.is_empty else since >= INTERVAL
+            if self._failures:
+                due = since >= retry_after(self._failures)
+            else:
+                due = (len(s.lines) >= 3 or since > 20) if self.notes.is_empty else since >= INTERVAL
             if not due:
                 return
         self._work.submit(self._update, sid, False)
@@ -180,6 +194,8 @@ class NotesEngine:
         self._changed()
         try:
             lines = self.store.lines(sid)
+            if not final and not fresh:
+                lines = lines[:live_end(base.covered, len(lines))]
             frm = 0 if final else min(base.covered, len(lines))
             lang = self.language(sid)
             voices = self.voices()
@@ -201,7 +217,9 @@ class NotesEngine:
                     break
                 Log.d("notes: %s reply not in %s (attempt %d), dropped" % ("final" if final else "live", lang, attempt))
             if nxt is None:
-                Log.d("notes: no usable reply, kept the previous notes")
+                if not final:
+                    self._failures += 1
+                Log.d("notes: no usable reply, kept the previous notes, next try in %d s" % retry_after(self._failures))
                 self.status = FAILED
                 return
             if not final and not fresh:
@@ -218,6 +236,8 @@ class NotesEngine:
             with self._gate:
                 if sid == self.shown_id:
                     self.notes = nxt
+                if not final:
+                    self._failures = 0
             self.store.set_notes(sid, nxt)
             self.status = IDLE
             Log.d("notes: %s update %d new lines -> %d topics, %d terms" % (
@@ -226,9 +246,13 @@ class NotesEngine:
             self.status = {LingError.INVALID_KEY: INVALID_KEY, LingError.RATE_LIMITED: RATE_LIMITED,
                            LingError.NO_KEY: NO_KEY, LingError.NETWORK: UNREACHABLE,
                            LingError.TIMEOUT: UNREACHABLE}.get(e.kind, FAILED)
+            if not final and self.status == FAILED:
+                self._failures += 1
             Log.d("notes: update failed %s" % e)
         except Exception as e:  # noqa: BLE001
             self.status = FAILED
+            if not final:
+                self._failures += 1
             Log.d("notes: update failed %s" % type(e).__name__)
         finally:
             with self._gate:

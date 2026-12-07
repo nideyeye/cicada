@@ -294,7 +294,7 @@ def main():
         def road(items):
             return "".join(f"<li><b>{e(h)}</b><span>{e(p)}</span></li>" for h, p in items)
         road_next = "".join(
-            f'<li><b>{e(h)}</b>' + (f'<em>{e(t["road_tag"])}</em>' if i == 1 else "") + f'<span>{e(p)}</span></li>'
+            f'<li><b>{e(h)}</b>' + (f'<em>{e(t["road_tag"])}</em>' if i == 0 else "") + f'<span>{e(p)}</span></li>'
             for i, (h, p) in enumerate(t["road_items"]))
         faq = "".join(
             f'<details class="card rv"{" open" if i == 0 else ""} id="faq-{"mac" if i == 0 else i + 1}">'

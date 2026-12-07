@@ -233,26 +233,22 @@
   "road_h": "Roadmap",
   "road_link": "Tell us what you need →",
   "road_sub": "In order, and subject to change",
-  "road_next": "Next · Mac",
+  "road_next": "Next",
   "road_later": "Later",
   "road_none": "Not planned",
   "road_tag": "Older Macs",
   "road_items": [
     [
-      "Record what I say",
-      "What you say out loud in the meeting goes into the notes too"
-    ],
-    [
       "Proper Windows signing",
       "No more “Run anyway” on first launch"
     ],
     [
-      "Voice recognition",
-      "Know people you meet often from one meeting to the next; voiceprints stay on your Mac"
+      "Voice recognition on the other platforms",
+      "Windows, Linux and Android learn to know people you meet often, too"
     ],
     [
       "Notes without a key",
-      "Written by an on-device model, or any AI service you choose"
+      "Written by an on-device model on supported Macs"
     ]
   ],
   "road_later_items": [
