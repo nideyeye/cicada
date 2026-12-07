@@ -46,16 +46,20 @@ enum AudioFileWriter {
     nonisolated static func finish(_ url: URL, until: Double? = nil) async {
         let src = partial(url)
         guard FileManager.default.fileExists(atPath: src.path) else { return }
-        try? FileManager.default.removeItem(at: url)
-        let asset = AVURLAsset(url: src)
-        guard let export = AVAssetExportSession(asset: asset, presetName: AVAssetExportPresetPassthrough) else { return }
-        if let until { export.timeRange = CMTimeRange(start: .zero, duration: CMTime(seconds: until, preferredTimescale: 600)) }
-        do {
-            try await export.export(to: url, as: .m4a)
-            try? FileManager.default.removeItem(at: src)
-        } catch {
-            debugLog("audio rewrap failed \(url.lastPathComponent): \(error)")
+        for attempt in 0..<3 {
             try? FileManager.default.removeItem(at: url)
+            let asset = AVURLAsset(url: src)
+            guard let export = AVAssetExportSession(asset: asset, presetName: AVAssetExportPresetPassthrough) else { return }
+            if let until { export.timeRange = CMTimeRange(start: .zero, duration: CMTime(seconds: until, preferredTimescale: 600)) }
+            do {
+                try await export.export(to: url, as: .m4a)
+                try? FileManager.default.removeItem(at: src)
+                return
+            } catch {
+                debugLog("audio rewrap failed \(url.lastPathComponent) (attempt \(attempt + 1)): \(error)")
+                try? FileManager.default.removeItem(at: url)
+                if attempt < 2 { try? await Task.sleep(nanoseconds: UInt64(1_500_000_000 * (attempt + 1))) }
+            }
         }
     }
 
