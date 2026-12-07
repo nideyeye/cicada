@@ -1071,9 +1071,6 @@ struct MainWindowView: View {
             }
             .onChange(of: s.id) { _, _ in pinned = false }
             .onChange(of: tab) { _, _ in pinned = false }
-            .onChange(of: settings.subtitles) { _, mode in
-                if mode == "original", view != "src" { view = "src" }
-            }
         } else {
             welcome
         }
@@ -1125,6 +1122,8 @@ struct MainWindowView: View {
         }
     }
 
+    private var effectiveView: String { settings.subtitles == "original" && view != "src" ? "src" : view }
+
     private func tools(_ s: Session) -> some View {
         let active = activeTab(s)
         return HStack(alignment: .center, spacing: 22) {
@@ -1132,7 +1131,7 @@ struct MainWindowView: View {
                 let options = settings.subtitles == "original"
                     ? [("src", L("原文"))]
                     : [("both", L("双语")), ("src", L("原文")), ("dst", L("译文"))]
-                Segments(options: options, value: view) { view = $0 }
+                Segments(options: options, value: effectiveView) { view = $0 }
             } else if wideEnough, !s.lines.isEmpty {
                 Button { withAnimation(.easeOut(duration: 0.2)) { showQuotes.toggle() } } label: {
                     HStack(spacing: 5) {
@@ -1354,7 +1353,7 @@ struct MainWindowView: View {
                                 sessionID: s.id, liveSession: s.id == store.liveID, hasSource: s.sourceFile != nil,
                                 names: SpeakerLabels.names(s), numbers: voices,
                                 current: l.id == playingLine, playing: player.playing, terms: terms, found: l.id == found,
-                                view: view, playable: player.sessionID == s.id && player.ready,
+                                view: effectiveView, playable: player.sessionID == s.id && player.ready,
                                 editing: editingLine == l.id, editingStart: editingStart,
                                 speakerMemory: settings.speakerMemory,
                                 onEdit: { shown, id in editingStart = shown; editingLine = id },
