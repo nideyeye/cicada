@@ -56,7 +56,7 @@ extension AudioDevices {
     }
 
     static func inputDevice(of engine: AVAudioEngine) -> String {
-        guard let unit = engine.inputNode.audioUnit else { return "-" }
+        guard engine.isRunning, let unit = engine.inputNode.audioUnit else { return "-" }
         var cur = AudioObjectID(0)
         var size = UInt32(MemoryLayout<AudioObjectID>.size)
         AudioUnitGetProperty(unit, kAudioOutputUnitProperty_CurrentDevice, kAudioUnitScope_Global, 0, &cur, &size)
