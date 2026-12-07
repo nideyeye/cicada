@@ -1,9 +1,10 @@
+import AppKit
 import SwiftUI
 
 enum SpeakerColor {
-    private static let inks: [Color] = [Color(red: 0.059, green: 0.482, blue: 0.424), Color(red: 0.478, green: 0.298, blue: 0.761),
-                                        Color(red: 0.690, green: 0.227, blue: 0.478), Color(red: 0.541, green: 0.353, blue: 0)]
-    static func ink(_ n: Int) -> Color { inks[(max(1, n) - 1) % inks.count] }
+    private static let system: [Color] = [Color(nsColor: .systemBlue), Color(nsColor: .systemTeal), Color(nsColor: .systemPurple),
+                                          Color(nsColor: .systemPink), Color(nsColor: .systemOrange), Color(nsColor: .systemGreen)]
+    static func ink(_ n: Int) -> Color { system[(max(1, n) - 1) % system.count] }
 }
 
 private struct SpeakerNamesKey: EnvironmentKey { static let defaultValue: [Int: String] = [:] }
@@ -25,6 +26,20 @@ struct SpeakerTag: View {
     }
 }
 
+struct GlassCard<Content: View>: View {
+    @ViewBuilder var content: () -> Content
+
+    var body: some View {
+        if #available(macOS 26.0, *) {
+            content().glassEffect(.regular, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+        } else {
+            content()
+                .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(.ultraThinMaterial))
+                .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(Palette.line, lineWidth: 0.5))
+        }
+    }
+}
+
 struct SpeakerTimePie: View {
     let slices: [SpeakerLabels.TimeSlice]
 
@@ -33,53 +48,56 @@ struct SpeakerTimePie: View {
     private func color(_ slice: SpeakerLabels.TimeSlice) -> Color {
         switch slice.kind {
         case .me: return Palette.accentInk
-        case .unknown: return Color.gray.opacity(0.35)
+        case .unknown: return Color(nsColor: .systemGray)
         case .speaker(let n): return SpeakerColor.ink(n)
         }
     }
 
     var body: some View {
-        HStack(alignment: .center, spacing: 20) {
-            ZStack {
-                Canvas { ctx, size in
-                    let center = CGPoint(x: size.width / 2, y: size.height / 2)
-                    let radius = min(size.width, size.height) / 2
-                    var start = Angle.degrees(-90)
-                    for slice in slices {
-                        let end = start + .degrees(total > 0 ? slice.seconds / total * 360 : 0)
-                        var wedge = Path()
-                        wedge.move(to: center)
-                        wedge.addArc(center: center, radius: radius, startAngle: start, endAngle: end, clockwise: false)
-                        wedge.closeSubpath()
-                        ctx.fill(wedge, with: .color(color(slice)))
-                        start = end
+        GlassCard {
+            HStack(alignment: .center, spacing: 22) {
+                ZStack {
+                    Canvas { ctx, size in
+                        let center = CGPoint(x: size.width / 2, y: size.height / 2)
+                        let radius = min(size.width, size.height) / 2
+                        var start = Angle.degrees(-90)
+                        for slice in slices {
+                            let end = start + .degrees(total > 0 ? slice.seconds / total * 360 : 0)
+                            var wedge = Path()
+                            wedge.move(to: center)
+                            wedge.addArc(center: center, radius: radius, startAngle: start, endAngle: end, clockwise: false)
+                            wedge.closeSubpath()
+                            ctx.fill(wedge, with: .color(color(slice)))
+                            start = end
+                        }
+                    }
+                    VStack(spacing: 1) {
+                        Text(TranscriptExport.clock(total)).font(.system(size: 14, weight: .bold)).foregroundStyle(Palette.ink)
+                        Text("发言总计").font(.system(size: 9, weight: .medium)).foregroundStyle(Palette.tertiary)
                     }
                 }
-                VStack(spacing: 1) {
-                    Text(TranscriptExport.clock(total)).font(.system(size: 14, weight: .bold)).foregroundStyle(Palette.ink)
-                    Text("发言总计").font(.system(size: 9, weight: .medium)).foregroundStyle(Palette.tertiary)
-                }
-            }
-            .frame(width: 96, height: 96)
-            .accessibilityLabel(L("各说话人发言时长"))
+                .frame(width: 96, height: 96)
+                .accessibilityLabel(L("各说话人发言时长"))
 
-            VStack(alignment: .leading, spacing: 7) {
-                ForEach(Array(slices.enumerated()), id: \.offset) { _, slice in
-                    HStack(spacing: 7) {
-                        Circle().fill(color(slice)).frame(width: 7, height: 7)
-                        Text(slice.label).font(.system(size: 12, weight: .semibold)).foregroundStyle(Palette.ink)
-                            .lineLimit(1)
-                        Spacer(minLength: 10)
-                        Text(total > 0 ? "\(Int((slice.seconds / total * 100).rounded()))%" : "0%")
-                            .font(.system(size: 11, weight: .medium)).foregroundStyle(Palette.secondary)
-                            .monospacedDigit()
-                        Text(TranscriptExport.clock(slice.seconds))
-                            .font(.system(size: 11)).foregroundStyle(Palette.tertiary).monospacedDigit()
-                            .frame(minWidth: 38, alignment: .trailing)
+                VStack(alignment: .leading, spacing: 8) {
+                    ForEach(Array(slices.enumerated()), id: \.offset) { _, slice in
+                        HStack(spacing: 7) {
+                            Circle().fill(color(slice)).frame(width: 7, height: 7)
+                            Text(slice.label).font(.system(size: 12, weight: .semibold)).foregroundStyle(Palette.ink)
+                                .lineLimit(1)
+                            Spacer(minLength: 12)
+                            Text(total > 0 ? "\(Int((slice.seconds / total * 100).rounded()))%" : "0%")
+                                .font(.system(size: 11, weight: .medium)).foregroundStyle(Palette.secondary)
+                                .monospacedDigit()
+                            Text(TranscriptExport.clock(slice.seconds))
+                                .font(.system(size: 11)).foregroundStyle(Palette.tertiary).monospacedDigit()
+                                .frame(minWidth: 38, alignment: .trailing)
+                        }
                     }
                 }
             }
-            .frame(maxWidth: 260)
+            .padding(16)
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
     }
 }

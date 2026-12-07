@@ -28,10 +28,10 @@ import Testing
                         profiles: ["1": "张三", "2": "李四"])
         let slices = SpeakerLabels.timeSlices(s)
         #expect(slices.map(\.label) == ["未识别", "张三", "你", "李四"])
-        #expect(abs(slices[0].seconds - 25) < 0.001) // no voice: 35→60
-        #expect(abs(slices[1].seconds - 15) < 0.001) // v1: 0→15
-        #expect(abs(slices[2].seconds - 10) < 0.001) // me: 25→35
-        #expect(abs(slices[3].seconds - 10) < 0.001) // v2: 15→25
+        #expect(abs(slices[0].seconds - 25) < 0.001)
+        #expect(abs(slices[1].seconds - 15) < 0.001)
+        #expect(abs(slices[2].seconds - 10) < 0.001)
+        #expect(abs(slices[3].seconds - 10) < 0.001)
     }
 
     @Test func tooFewLinesYieldNothing() {
