@@ -71,12 +71,13 @@ struct SpeakerTimePie: View {
                             start = end
                         }
                     }
+                    Circle().fill(Color.white).frame(width: 60, height: 60)
                     VStack(spacing: 1) {
                         Text(TranscriptExport.clock(total)).font(.system(size: 14, weight: .bold)).foregroundStyle(Palette.ink)
                         Text("发言总计").font(.system(size: 9, weight: .medium)).foregroundStyle(Palette.tertiary)
                     }
                 }
-                .frame(width: 96, height: 96)
+                .frame(width: 104, height: 104)
                 .accessibilityLabel(L("各说话人发言时长"))
 
                 VStack(alignment: .leading, spacing: 8) {
