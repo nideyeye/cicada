@@ -60,9 +60,9 @@ enum Recognition {
 
     static var recordTrack: Bool { host == nil && !cloudOnly && !legacy && !dictationModel && !recordTrackOff }
 
-    static func startRecord(_ locale: String, format: AVAudioFormat) async throws -> RecordHearing? {
+    static func startRecord(_ locale: String, format: AVAudioFormat, bias: [String] = []) async throws -> RecordHearing? {
         guard recordTrack, #available(macOS 26, *) else { return nil }
-        return try await RecordTrack.start(locale, format: format)
+        return try await RecordTrack.start(locale, format: format, bias: bias)
     }
 
     enum ModelStatus { case installed, downloadable, unsupported }
@@ -170,11 +170,11 @@ enum Recognition {
     }
 
     static func start(_ locale: String, drafts: Bool, confidence: Bool = false, speaking: Bool = false,
-                      background: Bool = false) async throws -> RecognitionStream {
+                      background: Bool = false, bias: [String] = []) async throws -> RecognitionStream {
         if let host { return try host(locale, drafts) }
         if cloudOnly { return cloudStream(speaking ? nil : locale) }
         if !legacy, #available(macOS 26, *) {
-            return try await Analyzer.start(locale, drafts: drafts, confidence: confidence)
+            return try await Analyzer.start(locale, drafts: drafts, confidence: confidence, bias: bias)
         }
         guard await authorize() else { throw notAllowed }
         guard dictationEnabled else { throw dictationOff }
@@ -236,6 +236,10 @@ protocol RecognitionStream: AnyObject, Sendable {
     func cancel() async
 }
 
+extension RecognitionStream {
+    func setBias(_ words: [String]) {}
+}
+
 // MARK: - macOS 26: SpeechAnalyzer
 
 @available(macOS 26, *)
@@ -259,16 +263,23 @@ final class Analyzer: RecognitionStream, @unchecked Sendable {
                                     attributeOptions: confidence ? [.audioTimeRange, .transcriptionConfidence] : [.audioTimeRange])
     }
 
-    static func start(_ locale: String, drafts: Bool, confidence: Bool) async throws -> Analyzer {
+    static func start(_ locale: String, drafts: Bool, confidence: Bool, bias: [String] = []) async throws -> Analyzer {
         let t = module(locale, drafts: drafts, confidence: confidence)
         let format = await SpeechAnalyzer.bestAvailableAudioFormat(compatibleWith: [t])
             ?? AVAudioFormat(commonFormat: .pcmFormatInt16, sampleRate: 16_000, channels: 1, interleaved: false)!
         let analyzer = SpeechAnalyzer(modules: [t])
         try await analyzer.prepareToAnalyze(in: format)
+        if !bias.isEmpty { try? await analyzer.setContext(context(bias)) }
         let (stream, input) = AsyncStream.makeStream(of: AnalyzerInput.self, bufferingPolicy: .unbounded)
         let me = Analyzer(t, analyzer: analyzer, format: format, input: input)
         try await analyzer.start(inputSequence: stream)
         return me
+    }
+
+    static func context(_ words: [String]) -> AnalysisContext {
+        let ctx = AnalysisContext()
+        ctx.contextualStrings[.general] = words
+        return ctx
     }
 
     private init(_ t: any SpeechModule, analyzer: SpeechAnalyzer, format: AVAudioFormat,
@@ -305,6 +316,11 @@ final class Analyzer: RecognitionStream, @unchecked Sendable {
     }
 
     func append(_ buffer: AVAudioPCMBuffer) { input.yield(AnalyzerInput(buffer: buffer)) }
+
+    func setBias(_ words: [String]) {
+        let ctx = Analyzer.context(words)
+        Task { try? await analyzer.setContext(ctx) }
+    }
 
     func finalize(through seconds: Double) async throws {
         try await analyzer.finalize(through: CMTime(seconds: seconds, preferredTimescale: 1000))
@@ -704,18 +720,22 @@ protocol RecordHearing: AnyObject, Sendable {
     func cancel() async
 }
 
+extension RecordHearing {
+    func setBias(_ words: [String]) {}
+}
+
 @available(macOS 26, *)
-final class RecordTrack: RecordHearing, @unchecked Sendable {
-    let sentences: AsyncThrowingStream<(runs: [Recognition.Run], through: Double), Error>
+final class RecordTrack: RecordHearing, @unchecked Sendable {    let sentences: AsyncThrowingStream<(runs: [Recognition.Run], through: Double), Error>
     private let analyzer: SpeechAnalyzer
     private let input: AsyncStream<AnalyzerInput>.Continuation
     private let reader: Task<Void, Never>
 
-    static func start(_ locale: String, format: AVAudioFormat) async throws -> RecordTrack {
+    static func start(_ locale: String, format: AVAudioFormat, bias: [String] = []) async throws -> RecordTrack {
         let t = SpeechTranscriber(locale: Locale(identifier: locale), transcriptionOptions: [],
                                   reportingOptions: [], attributeOptions: [.audioTimeRange])
         let analyzer = SpeechAnalyzer(modules: [t])
         try await analyzer.prepareToAnalyze(in: format)
+        if !bias.isEmpty { try? await analyzer.setContext(Analyzer.context(bias)) }
         let (stream, input) = AsyncStream.makeStream(of: AnalyzerInput.self, bufferingPolicy: .unbounded)
         let me = RecordTrack(t, analyzer: analyzer, input: input)
         try await analyzer.start(inputSequence: stream)
@@ -758,6 +778,11 @@ final class RecordTrack: RecordHearing, @unchecked Sendable {
 
     func append(_ buffer: AVAudioPCMBuffer) { input.yield(AnalyzerInput(buffer: buffer)) }
 
+    func setBias(_ words: [String]) {
+        let ctx = Analyzer.context(words)
+        Task { try? await analyzer.setContext(ctx) }
+    }
+
     func finalize(through seconds: Double) async throws {
         try await analyzer.finalize(through: CMTime(seconds: seconds, preferredTimescale: 1000))
     }
@@ -788,6 +813,11 @@ final class TeeStream: RecognitionStream, @unchecked Sendable {
     func append(_ buffer: AVAudioPCMBuffer) {
         live.append(buffer)
         record.append(buffer)
+    }
+
+    func setBias(_ words: [String]) {
+        live.setBias(words)
+        record.setBias(words)
     }
 
     func finalize(through seconds: Double) async throws {

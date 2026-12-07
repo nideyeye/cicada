@@ -218,6 +218,9 @@ final class AppModel: ObservableObject {
         roomListen.onTranslated = { [weak self] segID, text in self?.translated(segID, text) }
         listen.onRefined = { [weak self] segID, text in self?.refined(segID, text) }
         roomListen.onRefined = { [weak self] segID, text in self?.refined(segID, text) }
+        listen.bias = { [weak self] in self?.biasWords() ?? [] }
+        roomListen.bias = { [weak self] in self?.biasWords() ?? [] }
+        fixes.vocabulary.onChange = { [weak self] in self?.biasChanged() }
 
         diagnostics.enabled = { [weak self] in self?.settings.diagnostics ?? false }
         diagnostics.folder = { [weak self] in
@@ -1475,6 +1478,19 @@ final class AppModel: ObservableObject {
         let waited = CFAbsoluteTimeGetCurrent() - h.heard.end
         debugLog("hybrid: room line kept (\(h.seg.text.count) chars)")
         recordHeard(h.seg, duration: h.duration + waited)
+    }
+
+    func biasWords() -> [String] {
+        var out = fixes.vocabulary.biasWords()
+        for p in speakerProfiles where !p.name.isEmpty { out.append(p.name) }
+        var seen = Set<String>()
+        return out.filter { seen.insert(Vocabulary.key($0)).inserted }.prefix(Vocabulary.biasLimit).map { $0 }
+    }
+
+    func biasChanged() {
+        objectWillChange.send()
+        listen.updateBias()
+        roomListen.updateBias()
     }
 
     private func lineFixed(_ session: String, _ line: TranscriptLine) {

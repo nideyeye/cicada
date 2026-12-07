@@ -97,6 +97,7 @@ final class ListenEngine {
     private var roomMuted = false
     private var startedAt = Date()
     private var recognizer: RecognitionStream?
+    var bias: (() -> [String])?
     private var resultsTask: Task<Void, Never>?
     private var refiner: RecordRefiner?
     private var refinerGen = 0
@@ -619,13 +620,13 @@ final class ListenEngine {
                 return
             }
             guard isRunning, gen == generation else { return }
-            let stream = try await Recognition.start(lang.locale, drafts: true, confidence: true)
+            let stream = try await Recognition.start(lang.locale, drafts: true, confidence: true, bias: bias?() ?? [])
             guard isRunning, gen == generation else {
                 await stream.cancel()
                 return
             }
             var listening: RecognitionStream = stream
-            if let record = try? await Recognition.startRecord(lang.locale, format: stream.format) {
+            if let record = try? await Recognition.startRecord(lang.locale, format: stream.format, bias: bias?() ?? []) {
                 guard isRunning, gen == generation else {
                     await stream.cancel()
                     await record.cancel()
@@ -1234,6 +1235,10 @@ final class ListenEngine {
     }
 
     // MARK: The record's recognizer
+
+    func updateBias() {
+        recognizer?.setBias(bias?() ?? [])
+    }
 
     private func startRefining(_ record: RecordHearing) {
         recordTask?.cancel()

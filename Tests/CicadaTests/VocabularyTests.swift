@@ -79,4 +79,19 @@ import Testing
         v.confirm(heard: "Uni斯图 V三", word: "Uniswap V3")
         #expect(v.knows(heard: "木娜", word: "Monad") && v.knows(heard: "Uni斯图 V三", word: "Uniswap V3"))
     }
+
+    @Test func biasWordsRecentFirstNoShortOrDuplicates() {
+        let old = Date(timeIntervalSince1970: 0)
+        let now = Date()
+        let terms = [
+            Vocabulary.Term(word: "南方电网", source: "user", used: old),
+            Vocabulary.Term(word: "巡检", source: "user", used: now),
+            Vocabulary.Term(word: "巡检", source: "user", used: now),
+            Vocabulary.Term(word: "宇", source: "user", used: now),
+            Vocabulary.Term(word: "韦师", source: "user"),
+        ]
+        #expect(Vocabulary.biasWords(terms) == ["巡检", "南方电网", "韦师"])
+        let many = (0..<150).map { Vocabulary.Term(word: "词\($0)", source: "user") }
+        #expect(Vocabulary.biasWords(many).count == Vocabulary.biasLimit)
+    }
 }

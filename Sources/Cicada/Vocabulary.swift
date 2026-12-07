@@ -134,6 +134,20 @@ final class Vocabulary: ObservableObject {
         }
     }
 
+    nonisolated static let biasLimit = 100
+
+    nonisolated static func biasWords(_ terms: [Term]) -> [String] {
+        var seen = Set<String>(), out: [String] = []
+        for t in terms.sorted(by: { ($0.used ?? .distantPast) > ($1.used ?? .distantPast) }) {
+            guard t.word.count >= 2, seen.insert(Self.key(t.word)).inserted else { continue }
+            out.append(t.word)
+            if out.count >= biasLimit { break }
+        }
+        return out
+    }
+
+    func biasWords() -> [String] { Self.biasWords(terms) }
+
     struct ImportResult: Equatable { var added = 0; var updated = 0; var skipped: [Int] = [] }
 
     nonisolated static func parse(_ text: String) -> [(line: Int, word: String, heard: [String])?] {
