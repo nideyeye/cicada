@@ -204,7 +204,7 @@ private struct WordImportSheet: View {
         let n = preview.added + preview.updated
         VStack(alignment: .leading, spacing: 12) {
             Text("粘贴导入").font(.system(size: 15, weight: .bold)).foregroundStyle(Palette.ink)
-            Text("一行一个。常被听错的词，写在 = 后面").font(.system(size: 12)).foregroundStyle(Palette.secondary)
+            Text("一行一个。= 前面写正确的词，后面写它常被听成什么，例如：优化 = 油化").font(.system(size: 12)).foregroundStyle(Palette.secondary)
             TextEditor(text: $text)
                 .font(.system(size: 13)).frame(height: 180)
                 .overlay(alignment: .topLeading) {

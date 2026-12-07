@@ -1323,7 +1323,7 @@
 "还没用上" = "Not used yet";
 "从词表里删掉" = "Remove from the list";
 "粘贴导入" = "Paste to import";
-"一行一个。常被听错的词，写在 = 后面" = "One per line. Put common mishearings after =";
+"一行一个。= 前面写正确的词，后面写它常被听成什么，例如：优化 = 油化" = "One per line. The correct word goes before =, what it's often misheard as goes after, e.g. 优化 = 油化";
 "第 %@ 行没加进去：超过 40 个字" = "Line %@ not added: over 40 characters";
 
 /* AISettings: 改正听错的词 */
