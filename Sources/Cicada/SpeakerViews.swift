@@ -27,8 +27,43 @@ struct SpeakerTag: View {
     }
 }
 
+private struct RingBand: Shape {
+    var start: CGFloat
+    var sweep: CGFloat
+    var thickness: CGFloat
+    var caps: Bool
+
+    var animatableData: AnimatablePair<CGFloat, CGFloat> {
+        get { AnimatablePair(start, sweep) }
+        set { start = newValue.first; sweep = newValue.second }
+    }
+
+    func path(in bounds: CGRect) -> Path {
+        var p = Path()
+        let c = CGPoint(x: bounds.midX, y: bounds.midY)
+        let outer = min(bounds.width, bounds.height) / 2
+        let inner = outer - thickness
+        let mid = outer - thickness / 2
+        func pt(_ r: CGFloat, _ a: CGFloat) -> CGPoint { CGPoint(x: c.x + r * cos(a), y: c.y + r * sin(a)) }
+        let a0 = start - .pi / 2, a1 = start + sweep - .pi / 2
+        p.move(to: pt(outer, a0))
+        p.addArc(center: c, radius: outer, startAngle: .radians(a0), endAngle: .radians(a1), clockwise: false)
+        p.addLine(to: pt(inner, a1))
+        p.addArc(center: c, radius: inner, startAngle: .radians(a1), endAngle: .radians(a0), clockwise: true)
+        p.closeSubpath()
+        if caps {
+            for a in [a0, a1] {
+                let m = pt(mid, a)
+                p.addEllipse(in: CGRect(x: m.x - thickness / 2, y: m.y - thickness / 2, width: thickness, height: thickness))
+            }
+        }
+        return p
+    }
+}
+
 struct SpeakerTimePie: View {
     let slices: [SpeakerLabels.TimeSlice]
+    var enter = true
 
     private let ringWidth: CGFloat = 13
     private let outer: CGFloat = 148
@@ -38,7 +73,34 @@ struct SpeakerTimePie: View {
                                   Color(nsColor: .systemPurple), Color(nsColor: .systemOrange), Color(nsColor: .systemTeal),
                                   Color(nsColor: .systemPink), Color(nsColor: .systemIndigo), Color(nsColor: .systemBrown)]
 
+    @State private var shown = true
+    @State private var hovered: Int?
+    @State private var ringPointer: CGPoint?
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
     private var total: Double { slices.reduce(0) { $0 + $1.seconds } }
+    private var roundCaps: Bool { slices.count <= 5 }
+
+    private struct Band {
+        let slice: SpeakerLabels.TimeSlice
+        let rank: Int
+        let start: CGFloat
+        let sweep: CGFloat
+    }
+
+    private var bands: [Band] {
+        let mid = (outer - ringWidth) / 2
+        let gap = slices.count > 1 ? (roundCaps ? CGFloat(ringWidth) + 2 : 2) / mid : 0
+        var bands: [Band] = [], cursor: CGFloat = 0, rank = 0
+        for slice in slices {
+            let sweep = total > 0 ? CGFloat(slice.seconds / total) * 2 * .pi : 0
+            bands.append(Band(slice: slice, rank: slice.kind == .unknown ? 0 : rank,
+                              start: cursor + gap / 2, sweep: max(sweep - gap, 0)))
+            cursor += sweep
+            if slice.kind != .unknown { rank += 1 }
+        }
+        return bands
+    }
 
     private func color(_ slice: SpeakerLabels.TimeSlice, rank: Int) -> Color {
         slice.kind == .unknown ? unknownInk : ranks[rank % ranks.count]
@@ -49,56 +111,158 @@ struct SpeakerTimePie: View {
         return p >= 10 ? "\(Int(p.rounded()))%" : String(format: "%.1f%%", p)
     }
 
+    private func hover(_ i: Int?, on: Bool) {
+        if on { hovered = i } else if hovered == i { hovered = nil }
+    }
+
+    private func bandIndex(at p: CGPoint) -> Int? {
+        let dx = p.x - outer / 2, dy = p.y - outer / 2
+        let r = (dx * dx + dy * dy).squareRoot()
+        guard r >= outer / 2 - ringWidth - 1, r <= outer / 2 + 1 else { return nil }
+        var a = atan2(dx, -dy)
+        if a < 0 { a += 2 * .pi }
+        let mid = (outer - ringWidth) / 2
+        let gap = slices.count > 1 ? (roundCaps ? CGFloat(ringWidth) + 2 : 2) / mid : 0
+        var cursor: CGFloat = 0
+        for (i, slice) in slices.enumerated() {
+            let sweep = total > 0 ? CGFloat(slice.seconds / total) * 2 * .pi : 0
+            if a >= cursor + gap / 2, a <= cursor + sweep - gap / 2 { return i }
+            cursor += sweep
+        }
+        return nil
+    }
+
+    @ViewBuilder
+    private func menu(_ slice: SpeakerLabels.TimeSlice) -> some View {
+        Button(L("复制姓名")) {
+            let pb = NSPasteboard.general
+            pb.clearContents()
+            pb.setString(slice.label, forType: .string)
+        }
+        Button(L("复制为图片")) { copyPicture() }
+    }
+
+    private func copyPicture() {
+        let view = SpeakerTimePie(slices: slices, enter: false)
+            .padding(16).frame(width: 460).background(Color.white)
+        let r = ImageRenderer(content: view)
+        r.scale = 2
+        guard let cg = r.cgImage else { return }
+        let rep = NSBitmapImageRep(cgImage: cg)
+        guard let png = rep.representation(using: .png, properties: [:]) else { return }
+        let pb = NSPasteboard.general
+        pb.clearContents()
+        pb.setData(png, forType: .png)
+    }
+
     var body: some View {
         HStack(alignment: .center, spacing: 28) {
-            ZStack {
-                Canvas { ctx, size in
-                    let center = CGPoint(x: size.width / 2, y: size.height / 2)
-                    let radius = (min(size.width, size.height) - ringWidth) / 2
-                    let round = slices.count <= 5
-                    let gap = Angle.degrees((round ? Double(ringWidth) + 2 : 2) / radius * 180 / .pi)
-                    var rank = 0
-                    var start = Angle.degrees(-90)
-                    for (i, slice) in slices.enumerated() {
-                        let sweep = Angle.degrees(total > 0 ? slice.seconds / total * 360 : 0)
-                        let a0 = start + (i == 0 && slices.count == 1 ? Angle.zero : gap / 2)
-                        let a1 = start + sweep - (i == slices.count - 1 && slices.count == 1 ? Angle.zero : gap / 2)
-                        if a1 > a0 {
-                            var arc = Path()
-                            arc.addArc(center: center, radius: radius, startAngle: a0, endAngle: a1, clockwise: false)
-                            let isUnknown = slice.kind == .unknown
-                            ctx.stroke(arc, with: .color(color(slice, rank: isUnknown ? 0 : rank)),
-                                       style: StrokeStyle(lineWidth: ringWidth, lineCap: round ? .round : .butt))
-                        }
-                        if slice.kind != .unknown { rank += 1 }
-                        start += sweep
-                    }
-                }
-                VStack(spacing: 4) {
-                    Text(TranscriptExport.clock(total)).font(.system(size: 17, weight: .semibold, design: .rounded))
-                        .monospacedDigit().foregroundStyle(Palette.ink)
-                    Text("发言总计").font(.system(size: 13)).foregroundStyle(Palette.secondary)
-                }
-                .accessibilityElement(children: .combine)
-            }
-            .frame(width: outer, height: outer)
-            .accessibilityLabel(L("各说话人发言时长"))
-
-            VStack(alignment: .leading, spacing: 6) {
-                ForEach(Array(slices.enumerated()), id: \.offset) { i, slice in
-                    legendRow(slice, rank: slices[..<i].filter { $0.kind != .unknown }.count)
-                }
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
+            ring
+            legend
         }
         .padding(24)
         .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Color.white))
         .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(hairline, lineWidth: 1))
+        .onAppear {
+            guard enter, !reduceMotion else { return }
+            shown = false
+            DispatchQueue.main.async { shown = true }
+        }
     }
 
-    private func legendRow(_ slice: SpeakerLabels.TimeSlice, rank: Int) -> some View {
-        HStack(spacing: 8) {
-            Circle().fill(color(slice, rank: rank)).frame(width: 8, height: 8)
+    private func arcMidpoint(_ i: Int) -> CGPoint {
+        var cursor: CGFloat = 0
+        for (j, slice) in slices.enumerated() {
+            let sweep = total > 0 ? CGFloat(slice.seconds / total) * 2 * .pi : 0
+            if j == i {
+                let a = cursor + sweep / 2 - .pi / 2
+                let r = outer - ringWidth / 2
+                return CGPoint(x: outer / 2 + r * cos(a), y: outer / 2 + r * sin(a))
+            }
+            cursor += sweep
+        }
+        return CGPoint(x: outer / 2, y: outer / 2)
+    }
+
+    private func tooltipAnchor(_ i: Int) -> CGPoint {
+        if let c = ringPointer { return CGPoint(x: c.x + 12, y: c.y + 12) }
+        let m = arcMidpoint(i)
+        let dx = m.x - outer / 2, dy = m.y - outer / 2
+        let d = (dx * dx + dy * dy).squareRoot()
+        let ax = m.x + dx / d * 12, ay = m.y + dy / d * 12
+        return CGPoint(x: ax - 50, y: ay - 12)
+    }
+
+    private var ring: some View {
+        ZStack {
+            ForEach(Array(bands.enumerated()), id: \.offset) { i, band in
+                RingBand(start: band.start, sweep: shown ? band.sweep : 0, thickness: ringWidth, caps: roundCaps)
+                    .foregroundStyle(color(band.slice, rank: band.rank))
+                    .opacity(hovered == nil || hovered == i ? 1 : 0.3)
+                    .animation(.easeInOut(duration: 0.15), value: hovered)
+                    .animation(enter && !reduceMotion ? .easeOut(duration: 0.45).delay(Double(i) * 0.04) : nil, value: shown)
+                    .accessibilityHidden(true)
+            }
+            VStack(spacing: 4) {
+                Text(TranscriptExport.clock(total)).font(.system(size: 17, weight: .semibold, design: .rounded))
+                    .monospacedDigit().foregroundStyle(Palette.ink)
+                Text("发言总计").font(.system(size: 13)).foregroundStyle(Palette.secondary)
+            }
+            .accessibilityElement(children: .combine)
+        }
+        .frame(width: outer, height: outer)
+        .animation(reduceMotion ? nil : .easeInOut(duration: 0.3), value: slices)
+        .onContinuousHover { phase in
+            switch phase {
+            case .active(let p):
+                ringPointer = p
+                hovered = bandIndex(at: p)
+            case .ended:
+                ringPointer = nil
+                hovered = nil
+            }
+        }
+        .contextMenu {
+            if let i = hovered, i < slices.count {
+                menu(slices[i])
+            } else {
+                Button(L("复制为图片")) { copyPicture() }
+            }
+        }
+        .overlay(alignment: .topLeading) {
+            if let i = hovered, i < slices.count {
+                tooltip(slices[i])
+                    .fixedSize()
+                    .offset(x: tooltipAnchor(i).x, y: tooltipAnchor(i).y)
+                    .allowsHitTesting(false)
+            }
+        }
+        .accessibilityLabel(L("各说话人发言时长"))
+    }
+
+    private func tooltip(_ slice: SpeakerLabels.TimeSlice) -> some View {
+        Text("\(slice.label) · \(TranscriptExport.clock(slice.seconds)) · \(percent(slice.seconds))")
+            .font(.system(size: 12)).foregroundStyle(Palette.ink)
+            .padding(.horizontal, 8).padding(.vertical, 4)
+            .background(RoundedRectangle(cornerRadius: 8).fill(Color.white))
+            .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(hairline, lineWidth: 1))
+    }
+
+    private var legend: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            ForEach(Array(bands.enumerated()), id: \.offset) { i, band in
+                legendRow(band, index: i)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityElement(children: .contain)
+    }
+
+    private func legendRow(_ band: Band, index i: Int) -> some View {
+        let slice = band.slice
+        return HStack(spacing: 8) {
+            Circle().fill(color(slice, rank: band.rank)).frame(width: 8, height: 8)
+                .onHover { hover(i, on: $0) }
             Text(slice.label).font(.system(size: 13)).foregroundStyle(Palette.ink).lineLimit(1)
             Spacer(minLength: 12)
             Text(percent(slice.seconds)).font(.system(size: 13)).foregroundStyle(Palette.secondary)
@@ -107,7 +271,17 @@ struct SpeakerTimePie: View {
                 .monospacedDigit().frame(width: 56, alignment: .trailing)
         }
         .frame(height: 28)
-        .accessibilityElement(children: .combine)
+        .contentShape(Rectangle())
+        .background(RoundedRectangle(cornerRadius: 6).fill(hovered == i ? Color.black.opacity(0.05) : .clear))
+        .onHover { hover(i, on: $0) }
+        .contextMenu { menu(slice) }
+        .animation(.easeInOut(duration: 0.15), value: hovered)
+        .accessibilityLabel("\(slice.label)，\(spoken(slice.seconds))，占百分之\(Int((total > 0 ? slice.seconds / total * 100 : 0).rounded()))")
+    }
+
+    private func spoken(_ seconds: Double) -> String {
+        let s = Int(seconds), m = s / 60
+        return m > 0 ? "\(m)分\(s % 60)秒" : "\(s)秒"
     }
 }
 

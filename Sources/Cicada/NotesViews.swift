@@ -90,7 +90,7 @@ struct NotesContentView: View {
                 if !slices.isEmpty {
                     VStack(alignment: .leading, spacing: 10) {
                         title(L("发言时长"))
-                        SpeakerTimePie(slices: slices)
+                        SpeakerTimePie(slices: slices, enter: live)
                     }
                 }
             }
@@ -214,7 +214,7 @@ private struct DocumentNotesView: View {
                 if !slices.isEmpty {
                     VStack(alignment: .leading, spacing: 10) {
                         Text("发言时长").font(.system(size: 12, weight: .medium)).foregroundStyle(Palette.tertiary)
-                        SpeakerTimePie(slices: slices)
+                        SpeakerTimePie(slices: slices, enter: live)
                     }
                 }
             }
