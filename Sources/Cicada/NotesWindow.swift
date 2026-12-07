@@ -756,7 +756,8 @@ struct NotesWindowView: View {
                                  endedAt: session?.lines.last?.t,
                                  behind: behind,
                                  onJump: { t in jumpTo = t; tab = "transcript" },
-                                 fixTerms: fixTermsView)
+                                 fixTerms: fixTermsView,
+                                 session: session)
                     .padding(.horizontal, 24).padding(.top, 16).padding(.bottom, 12)
             }
             .topFade()

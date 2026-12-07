@@ -16,11 +16,12 @@ struct NotesContentView: View {
     var onJump: (Double) -> Void = { _ in }
     var fixTerms: AnyView? = nil
     var editing: NotesEditHooks? = nil
+    var session: Session? = nil
 
     var body: some View {
         if document {
             DocumentNotesView(notes: notes, fresh: fresh, live: live, updating: updating, endedAt: endedAt, onJump: onJump,
-                              editing: editing)
+                              editing: editing, session: session)
         } else {
             cards
         }
@@ -83,6 +84,16 @@ struct NotesContentView: View {
                     if !notes.terms.isEmpty { TermChips(terms: notes.terms, showHeard: true) }
                 }
             }
+
+            if let session {
+                let slices = SpeakerLabels.timeSlices(session)
+                if !slices.isEmpty {
+                    VStack(alignment: .leading, spacing: 10) {
+                        title(L("发言时长"))
+                        SpeakerTimePie(slices: slices)
+                    }
+                }
+            }
         }
     }
 
@@ -137,6 +148,7 @@ private struct DocumentNotesView: View {
     let endedAt: Double?
     let onJump: (Double) -> Void
     let editing: NotesEditHooks?
+    var session: Session? = nil
     @State private var hovered: NoteEdit.Target?
     @State private var draft = ""
     @State private var draftOwner = ""
@@ -194,6 +206,16 @@ private struct DocumentNotesView: View {
                 VStack(alignment: .leading, spacing: 10) {
                     Text("人名和术语").font(.system(size: 12, weight: .medium)).foregroundStyle(Palette.tertiary)
                     TermChips(terms: notes.terms, showHeard: false)
+                }
+            }
+
+            if let session {
+                let slices = SpeakerLabels.timeSlices(session)
+                if !slices.isEmpty {
+                    VStack(alignment: .leading, spacing: 10) {
+                        Text("发言时长").font(.system(size: 12, weight: .medium)).foregroundStyle(Palette.tertiary)
+                        SpeakerTimePie(slices: slices)
+                    }
                 }
             }
         }

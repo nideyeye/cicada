@@ -292,6 +292,42 @@ enum SpeakerLabels {
 
     static func label(_ number: Int, _ names: [Int: String]) -> String { names[number] ?? L("说话人 \(number)") }
 
+    struct TimeSlice: Equatable {
+        enum Kind: Equatable { case me, speaker(number: Int), unknown }
+        let kind: Kind
+        let label: String
+        let seconds: Double
+    }
+
+    // MARK: 各说话人发言时长（本地按行间隔累加，不经 AI）
+    static func timeSlices(_ s: Session) -> [TimeSlice] {
+        let lines = s.lines
+        guard lines.count >= 2 else { return [] }
+        let numbers = numbers(s), names = names(s)
+        var me = 0.0, unknown = 0.0, per: [Int: Double] = [:]
+        for i in lines.indices.dropLast() {
+            let dur = max(0, lines[i + 1].t - lines[i].t), l = lines[i]
+            if l.speaker == "me" { me += dur }
+            else if let n = numbers[l.id] { per[n, default: 0] += dur }
+            else { unknown += dur }
+        }
+        var out: [TimeSlice] = []
+        if me > 0 { out.append(TimeSlice(kind: .me, label: L("你"), seconds: me)) }
+        for (n, seconds) in per.sorted(by: { $0.value == $1.value ? $0.key < $1.key : $0.value > $1.value }) {
+            out.append(TimeSlice(kind: .speaker(number: n), label: label(n, names), seconds: seconds))
+        }
+        if unknown > 0 { out.append(TimeSlice(kind: .unknown, label: L("未识别"), seconds: unknown)) }
+        return out.sorted { a, b in
+            if a.seconds != b.seconds { return a.seconds > b.seconds }
+            switch (a.kind, b.kind) {
+            case (.speaker(let x), .speaker(let y)): return x < y
+            case (.me, _): return true
+            case (_, .me): return false
+            default: return false
+            }
+        }
+    }
+
     static func named(_ notes: MeetingNotes, _ names: [Int: String]) -> MeetingNotes {
         guard !names.isEmpty else { return notes }
         func swap(_ text: String) -> String {

@@ -25,6 +25,65 @@ struct SpeakerTag: View {
     }
 }
 
+struct SpeakerTimePie: View {
+    let slices: [SpeakerLabels.TimeSlice]
+
+    private var total: Double { slices.reduce(0) { $0 + $1.seconds } }
+
+    private func color(_ slice: SpeakerLabels.TimeSlice) -> Color {
+        switch slice.kind {
+        case .me: return Palette.accentInk
+        case .unknown: return Color.gray.opacity(0.35)
+        case .speaker(let n): return SpeakerColor.ink(n)
+        }
+    }
+
+    var body: some View {
+        HStack(alignment: .center, spacing: 20) {
+            ZStack {
+                Canvas { ctx, size in
+                    let center = CGPoint(x: size.width / 2, y: size.height / 2)
+                    let radius = min(size.width, size.height) / 2
+                    var start = Angle.degrees(-90)
+                    for slice in slices {
+                        let end = start + .degrees(total > 0 ? slice.seconds / total * 360 : 0)
+                        var wedge = Path()
+                        wedge.move(to: center)
+                        wedge.addArc(center: center, radius: radius, startAngle: start, endAngle: end, clockwise: false)
+                        wedge.closeSubpath()
+                        ctx.fill(wedge, with: .color(color(slice)))
+                        start = end
+                    }
+                }
+                VStack(spacing: 1) {
+                    Text(TranscriptExport.clock(total)).font(.system(size: 14, weight: .bold)).foregroundStyle(Palette.ink)
+                    Text("发言总计").font(.system(size: 9, weight: .medium)).foregroundStyle(Palette.tertiary)
+                }
+            }
+            .frame(width: 96, height: 96)
+            .accessibilityLabel(L("各说话人发言时长"))
+
+            VStack(alignment: .leading, spacing: 7) {
+                ForEach(Array(slices.enumerated()), id: \.offset) { _, slice in
+                    HStack(spacing: 7) {
+                        Circle().fill(color(slice)).frame(width: 7, height: 7)
+                        Text(slice.label).font(.system(size: 12, weight: .semibold)).foregroundStyle(Palette.ink)
+                            .lineLimit(1)
+                        Spacer(minLength: 10)
+                        Text(total > 0 ? "\(Int((slice.seconds / total * 100).rounded()))%" : "0%")
+                            .font(.system(size: 11, weight: .medium)).foregroundStyle(Palette.secondary)
+                            .monospacedDigit()
+                        Text(TranscriptExport.clock(slice.seconds))
+                            .font(.system(size: 11)).foregroundStyle(Palette.tertiary).monospacedDigit()
+                            .frame(minWidth: 38, alignment: .trailing)
+                    }
+                }
+            }
+            .frame(maxWidth: 260)
+        }
+    }
+}
+
 struct PlaceTag: View {
     let line: TranscriptLine
     var body: some View {

@@ -1686,3 +1686,7 @@
 "听不到你自己说的话 · 顶部红色结束后消失" = "Your own voice isn't included · The red at the top goes when it ends";
 "先在知了里点开始听" = "Start listening in Cicada first";
 "知了已结束收听" = "Cicada stopped listening";
+
+"发言时长" = "Speaking time";
+"发言总计" = "total";
+"各说话人发言时长" = "Speaking time by speaker";

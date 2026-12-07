@@ -2078,7 +2078,8 @@ final class AppModel: ObservableObject {
             let shownID = notes.shownID ?? store.liveID
             let fixTerms = shownID.flatMap { store.session($0) }.map { AnyView(FixTermsView(fixes: fixes, session: $0) { _ in }) }
             let view = NotesContentView(notes: notes.notes, fresh: notes.fresh, live: store.liveID != nil,
-                                        updating: notes.state == .updating, fixTerms: fixTerms)
+                                        updating: notes.state == .updating, fixTerms: fixTerms,
+                                        session: shownID.flatMap { store.session($0) })
                 .padding(24).frame(width: 460).background(Color.white)
             let r = ImageRenderer(content: view)
             r.scale = 2
