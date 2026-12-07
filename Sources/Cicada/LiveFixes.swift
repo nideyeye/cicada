@@ -89,6 +89,7 @@ final class LiveFixes: ObservableObject {
                 && vocabulary.owners(ofHeard: h, except: t.word).isEmpty {
                 if out.contains(where: { $0.from == h || ($0.applied && $0.from.contains(h)) || ($0.off == true && $0.from == h) }) { continue }
                 out.append(LineFix(from: h, to: t.word))
+                vocabulary.used(t.word)
             }
         }
         return out

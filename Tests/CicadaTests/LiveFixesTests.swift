@@ -31,6 +31,18 @@ import Testing
         #expect(line(store, id, "l0").shown == "最近那个Curve提了，这个是跑好的测试")
     }
 
+    @Test func applyingKnownFixesMarksTheTermUsed() {
+        let (fx, store, id) = setup(["需要油化一下这个流程"])
+        fx.vocabulary.confirm(heard: "油化", word: "优化", source: "user")
+        #expect(fx.vocabulary.terms[0].fixes == 0)
+        fx.applyKnown(lineID: "l0", in: id)
+        #expect(line(store, id, "l0").shown == "需要优化一下这个流程")
+        #expect(fx.vocabulary.terms[0].fixes == 1)
+        #expect(fx.vocabulary.terms[0].used != nil)
+        fx.applyKnown(lineID: "l0", in: id)
+        #expect(fx.vocabulary.terms[0].fixes == 1)
+    }
+
     @Test func confirmedHeardFormsApplyWithoutTheService() {
         let (fx, store, id) = setup(["扩展到这个莫拉的链", "单个的拉不改"])
         fx.vocabulary.confirm(heard: "莫拉", word: "Morpho")
