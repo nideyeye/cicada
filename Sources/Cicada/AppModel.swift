@@ -2106,7 +2106,7 @@ final class AppModel: ObservableObject {
             view.cacheDisplay(in: view.bounds, to: rep)
             try? rep.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: arg))
             if let id = mainShow?.split(separator: ",").first.map(String.init), let n = store.session(id)?.notes {
-                let r = ImageRenderer(content: NotesContentView(notes: n, document: true).padding(32).frame(width: 744).background(Color.white))
+                let r = ImageRenderer(content: NotesContentView(notes: n, document: true, session: store.session(id)).padding(32).frame(width: 744).background(Color.white))
                 r.scale = 2
                 if let img = r.nsImage, let tiff = img.tiffRepresentation, let full = NSBitmapImageRep(data: tiff) {
                     try? full.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: arg + ".notes.png"))
