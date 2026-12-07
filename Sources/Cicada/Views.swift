@@ -1071,6 +1071,9 @@ struct MainWindowView: View {
             }
             .onChange(of: s.id) { _, _ in pinned = false }
             .onChange(of: tab) { _, _ in pinned = false }
+            .onChange(of: settings.subtitles) { _, mode in
+                if mode == "original", view != "src" { view = "src" }
+            }
         } else {
             welcome
         }
@@ -1126,7 +1129,10 @@ struct MainWindowView: View {
         let active = activeTab(s)
         return HStack(alignment: .center, spacing: 22) {
             if active == "transcript" {
-                Segments(options: [("both", L("双语")), ("src", L("原文")), ("dst", L("译文"))], value: view) { view = $0 }
+                let options = settings.subtitles == "original"
+                    ? [("src", L("原文"))]
+                    : [("both", L("双语")), ("src", L("原文")), ("dst", L("译文"))]
+                Segments(options: options, value: view) { view = $0 }
             } else if wideEnough, !s.lines.isEmpty {
                 Button { withAnimation(.easeOut(duration: 0.2)) { showQuotes.toggle() } } label: {
                     HStack(spacing: 5) {
@@ -1301,9 +1307,11 @@ struct MainWindowView: View {
             else if l.speaker == "me" { MeTag().padding(.bottom, 2) }
             Text(l.shown).font(.system(size: 12)).foregroundStyle(Palette.secondary).lineSpacing(1)
                 .textSelection(.enabled)
-            Text(l.dst ?? L("翻译中…")).font(.system(size: 14)).lineSpacing(2)
-                .foregroundStyle(l.dst == nil ? Palette.secondary : Palette.ink)
-                .textSelection(.enabled)
+            if settings.subtitles != "original" {
+                Text(l.dst ?? L("翻译中…")).font(.system(size: 14)).lineSpacing(2)
+                    .foregroundStyle(l.dst == nil ? Palette.secondary : Palette.ink)
+                    .textSelection(.enabled)
+            }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.vertical, 8).padding(.horizontal, 8)
