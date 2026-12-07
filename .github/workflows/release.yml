@@ -71,7 +71,10 @@ jobs:
           MAC_CERT_PASSWORD: ${{ secrets.MAC_CERT_PASSWORD }}
           NOTARY_KEY_P8_BASE64: ${{ secrets.NOTARY_KEY_P8_BASE64 }}
         run: |
-          [[ -n "$MAC_CERT_P12_BASE64" && -n "$NOTARY_KEY_P8_BASE64" ]] || { echo "::error::missing Mac signing secrets"; exit 1; }
+          if [[ -z "$MAC_CERT_P12_BASE64" || -z "$NOTARY_KEY_P8_BASE64" ]]; then
+            echo "::warning::no Mac signing secrets: shipping an ad-hoc unsigned build; macOS users need to right-click › Open on first launch (scripts/mac-signing.sh sets the secrets)"
+            exit 0
+          fi
           KEYCHAIN="$RUNNER_TEMP/signing.keychain-db"
           KEYCHAIN_PASSWORD=$(openssl rand -base64 24)
           security create-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN"
@@ -96,6 +99,7 @@ jobs:
           NOTARY_KEY_ID: ${{ secrets.NOTARY_KEY_ID }}
           NOTARY_ISSUER: ${{ secrets.NOTARY_ISSUER_ID }}
       - name: Check Gatekeeper accepts the packages
+        if: env.SIGN_IDENTITY != ''
         run: |
           for f in build/Cicada-*.dmg; do spctl -a -t open --context context:primary-signature -v "$f"; done
       - uses: actions/upload-artifact@v4

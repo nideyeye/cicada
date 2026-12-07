@@ -11,7 +11,7 @@ AGENTS.md rules still apply (keys, commits, changelog, one VERSION, all four pla
 
 - Run to the end without asking. Fix every bug you find, old ones too, and re-verify the fix on the machine. Stop early only for what the gate below says needs the user.
 - **The release commit is the last commit.** `scripts/release.sh` makes one commit, `chore: release v<x.y.z>` (CHANGELOG.md, VERSION, the date in `site/changelog.json`), tags it and pushes both at once. Nothing of yours lands on main after it: README, `site/i18n`, changelog items and fixes all go in before. Any fix after the draft is cut means a recut (step 3), which ends in a new release commit.
-- The run ends in one of two states, both with the tag on the last commit: **published** (gate passed) or **draft** (gate not passed: the report says what to look at, and the user publishes with `echo y | scripts/publish-release.sh <x.y.z>` then `scripts/deploy-site.sh`, neither of which commits).
+- The run ends in one of two states, both with the tag on the last commit: **published** (gate passed) or **draft** (gate not passed: the report says what to look at, and the user publishes with `echo y | scripts/publish-release.sh <x.y.z>`, which doesn't commit).
 
 ## Size the testing to what changed
 
@@ -87,11 +87,11 @@ Smoke check: onboarding, sample meeting, one AI service with a good key, End Mee
 ## 3. Check the draft
 
 - The draft's own files over the last published version, on the platforms the plan names (always the Mac): same bundle id / requirement, settings and records kept, the update check doesn't offer the draft. Mac: on this Mac, replay the last published updater's steps on the draft zip (SHA-256, `ditto`, bundle id and version, `LSMinimumSystemVersion`, `codesign --verify --deep --strict`, `codesign -d -r-` unchanged), then open it.
-- Any bug: recut. Its Chinese item goes into the now dated `site/changelog.json` entry for this version. `gh release delete v<x.y.z> -R wquguru/cicada --yes`, `git push --delete origin v<x.y.z>`, `git tag -d v<x.y.z>`; commit the fix, re-verify it, run `scripts/release.sh <x.y.z>` again (same version: drafts are never public). If it can't be fixed, leave the draft and report.
+- Any bug: recut. Its Chinese item goes into the now dated `site/changelog.json` entry for this version. `gh release delete v<x.y.z> -R nideyeye/cicada --yes`, `git push --delete origin v<x.y.z>`, `git tag -d v<x.y.z>`; commit the fix, re-verify it, run `scripts/release.sh <x.y.z>` again (same version: drafts are never public). If it can't be fixed, leave the draft and report.
 
 ## 4. Publish (only if the gate holds)
 
-- `echo y | scripts/publish-release.sh <x.y.z>`, then `scripts/deploy-site.sh` from the release worktree. Neither commits. `gh api repos/wquguru/cicada/releases/latest -q .tag_name` must be the new tag.
+- `echo y | scripts/publish-release.sh <x.y.z>`. It doesn't commit. `gh api repos/nideyeye/cicada/releases/latest -q .tag_name` must be the new tag. The fork has no website or share server: `scripts/deploy-site.sh` is disabled.
 - iOS from the tag: `ios/scripts/testflight.sh` (build number = commit count), then `ios/tools/beta.py <build>` with an App Manager key (`ASC_KEY_ID`/`ASC_KEY_PATH` of the admin key in `~/.cicada-signing`): it waits for processing, writes What to Test from `site/changelog.json`, adds the build to the Public group and submits it to Beta App Review. Review takes up to a day; the public link keeps serving the last approved build meanwhile.
 - Real in-app update from the previous version: on every platform when the updater, installer or signing changed (Windows: tray dot; Linux: tray; Android: update check). The Mac's real in-app update is skipped while there is no macOS VM: the draft check stands in, and the report says so.
 - If the update is broken: `gh release edit v<prev> --latest`, `gh release edit v<x.y.z> --draft=true`, fix, recut. Once a published version was downloaded, fix in the next patch instead.

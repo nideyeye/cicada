@@ -2,7 +2,7 @@ import AppKit
 
 @MainActor
 enum AboutPanel {
-    static let website = URL(string: "https://cicada.indaloop.app/")!
+    static let website = URL(string: "https://github.com/nideyeye/cicada")!
     static let issues = UpdateChecker.repository.appendingPathComponent("issues/new")
 
     static func show() {
