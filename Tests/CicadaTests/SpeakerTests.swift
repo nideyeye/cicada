@@ -96,20 +96,31 @@ import Testing
     }
 
     @Test func nameGuessPromptAndParse() {
-        let s = named(nil)
-        let content = SpeakerNameGuess.content(s) ?? ""
+        let content = SpeakerNameGuess.content(named(nil)) ?? ""
         #expect(content.contains("[L1 00:00 说话人1] a full line"))
         #expect(content.contains("[L6 00:05 说话人2] a full line"))
         #expect(content.contains("[L11 00:10 你] a full line"))
+        var s = named(nil)
+        s.lines[5].src = "Thank you, George"
         let reply = #"{"speakers": [{"speaker": 2, "name": " George ", "evidence": "L6"}, {"speaker": 7, "name": "X"}, {"speaker": 1, "name": ""}]}"#
         let g = SpeakerNameGuess.parse(reply, s)
-        #expect(g == [4: VoiceGuess(name: "George", evidence: "00:05 “a full line”")])
+        #expect(g == [4: VoiceGuess(name: "George", evidence: "00:05 “Thank you, George”")])
         var more = s
         more.lines += (11..<14).map { line($0, 4) }
+        more.lines[0].src = "Ann, over to you"
+        more.lines[5].src = "Thanks, Ann"
         #expect(SpeakerNameGuess.parse(#"{"speakers": [{"speaker": 1, "name": "Ann", "evidence": "L1"}, {"speaker": 2, "name": "Ann", "evidence": "L6"}]}"#, more).keys.sorted() == [4])
         #expect(SpeakerNameGuess.parse("not json", s).isEmpty)
         #expect(SpeakerNameGuess.content(Session(id: "s", title: "t", startedAt: Date(), endedAt: nil,
                                                  lines: (0..<6).map { line($0, 1) }, hasAudio: false, notes: nil, renamed: nil)) == nil)
+    }
+
+    @Test func inventedNamesGetRefuted() {
+        #expect(SpeakerNameGuess.parse(#"{"speakers": [{"speaker": 2, "name": "Zed", "evidence": "L6"}]}"#, named(nil)).isEmpty)
+        var s = named(nil)
+        s.lines[5].src = "Jensen Hwang is here"
+        #expect(SpeakerNameGuess.parse(#"{"speakers": [{"speaker": 2, "name": "Jensen Huang", "evidence": "L6"}]}"#, s)
+            == [4: VoiceGuess(name: "Jensen Huang", evidence: "00:05 “Jensen Hwang is here”")])
     }
 
     private var bloomberg: Session {
@@ -140,7 +151,7 @@ import Testing
         #expect(r.found[0]?.evidence.hasPrefix("00:11 “Okay, Amos") == true)
         #expect(r.refuted == [1: "Christina Raffini"])
         #expect(SpeakerNameGuess.read("```json\n" + reply + "\n```", s).found[0]?.name == "Amos Hochstein")
-        #expect(SpeakerNameGuess.parse(#"{"speakers": [{"speaker": 2, "name": "Anchor", "evidence": "L12, L14"}]}"#, s)[1]?.name == "Anchor")
+        #expect(SpeakerNameGuess.parse(#"{"speakers": [{"speaker": 2, "name": "Amos", "evidence": "L12, L14"}]}"#, s)[1]?.name == "Amos")
         #expect(SpeakerNameGuess.parse(#"{"speakers": [{"speaker": 2, "name": "Anchor"}]}"#, s).isEmpty)
         #expect(SpeakerNameGuess.parse(#"{"speakers": [{"speaker": 2, "name": "Anchor", "evidence": "L99"}]}"#, s).isEmpty)
         #expect(SpeakerNameGuess.parse(#"{"speakers": [{"speaker": 1, "name": "Amos", "evidence": "L13"}]}"#, s)[0] != nil)

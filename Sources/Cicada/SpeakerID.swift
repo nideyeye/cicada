@@ -475,6 +475,13 @@ enum SpeakerNameGuess {
                 refuted[v] = name
                 continue
             }
+            let near = lines[max(0, i - evidenceReach)...min(lines.count - 1, i + evidenceReach)]
+            guard near.contains(where: { l in
+                name.split(whereSeparator: \.isWhitespace).contains { l.shown.localizedCaseInsensitiveContains(String($0)) }
+            }) else {
+                refuted[v] = name
+                continue
+            }
             if let other = out.first(where: { $0.value.name == name })?.key {
                 if count(other) >= count(v) { continue }
                 out[other] = nil
