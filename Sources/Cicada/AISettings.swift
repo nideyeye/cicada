@@ -409,47 +409,50 @@ struct AISettingsView: View {
         let hearModel = settings.aiCustomHearModel
         let host = (settings.aiCustomHearBase.isEmpty ? c.base : AIProvider.customBase(settings.aiCustomHearBase))?.host ?? textHost
         let hear = ling.aiCheck.hear
-        HStack(spacing: 10) {
-            Circle().fill(!own ? Palette.ok : hear?.ok == true ? Palette.ok : hear == nil ? Color(white: 0.75) : Palette.error)
-                .frame(width: 8, height: 8)
-            VStack(alignment: .leading, spacing: 2) {
-                Text("语音识别").font(.system(size: 13)).foregroundStyle(Palette.ink)
-                Text(own ? L("会议的声音会发到 \(host)；连不上时用本机") : L("更快，不花钱，声音不出这台 Mac"))
-                    .font(.system(size: 11)).foregroundStyle(Palette.tertiary).lineLimit(2).fixedSize(horizontal: false, vertical: true)
-            }
-            Spacer(minLength: 8)
-            Segments(options: [("mac", L("本机")), ("own", L("自建服务"))], value: own ? "own" : "mac") {
-                settings.aiCustomRecognize = $0 == "own"
-                if $0 == "own" { open.insert("hear") }
-                model.applyAIService()
-            }
-        }
-        .padding(.horizontal, 16).frame(minHeight: 52)
-        if own {
+        let detail = own ? L("会议的声音发到 \(host)；连不上时用本机") : L("更快，不花钱，声音不出这台 Mac")
+        sectionHeader("hear", title: L("语音识别"), detail: detail,
+                      dot: !own || hear?.ok == true ? Palette.ok : hear == nil ? Color(white: 0.75) : Palette.error,
+                      trailing: !own ? L("本机") : hearModel.isEmpty ? L("缺模型")
+                          : hear?.ok == true ? L("能听") : hear == nil ? L("自建服务") : L("连不上"),
+                      trailingColor: !own || hear?.ok == true || hear == nil ? Palette.tertiary : Palette.error)
+        if open.contains("hear") {
             VStack(alignment: .leading, spacing: 8) {
-                Text("需支持 /audio/transcriptions，例如 Qwen3-ASR、Whisper。下一场会议起生效。")
-                    .font(.system(size: 11)).foregroundStyle(Palette.tertiary).fixedSize(horizontal: false, vertical: true)
-                CommitField(label: L("模型"), placeholder: L("例如 qwen3-asr"), value: hearModel) {
-                    settings.aiCustomHearModel = $0
-                    model.applyAIService()
-                }
-                CommitField(label: L("地址"), placeholder: L("跟上面一样"), value: settings.aiCustomHearBase) {
-                    settings.aiCustomHearBase = $0
-                    model.applyAIService()
-                }
-                localNetworkNote(settings.aiCustomHearBase)
-                if hearModel.isEmpty {
-                    Text("填上模型才会用它识别。").font(.system(size: 12)).foregroundStyle(Palette.warn)
-                } else if let line = ling.aiCheck.hearLine(host: host, model: hearModel) {
-                    Text(line).font(.system(size: 12)).foregroundStyle(Palette.error).fixedSize(horizontal: false, vertical: true)
-                    if hear == .localNetworkDenied {
-                        HStack(spacing: 8) {
-                            SoftButton(L("打开系统设置"), dark: true) { model.openLocalNetworkSettings() }
-                            SoftButton(L("重新检查")) { Task { await ling.check() } }
-                        }
+                HStack {
+                    groupTitle(L("识别"))
+                    Spacer()
+                    Segments(options: [("mac", L("本机")), ("own", L("自建服务"))], value: own ? "own" : "mac") {
+                        settings.aiCustomRecognize = $0 == "own"
+                        if $0 == "own" { open.insert("hear") }
+                        model.applyAIService()
                     }
-                } else if case .ok(let s)? = hear {
-                    Text(L("听一秒音频 \(String(format: "%.1f", s)) 秒")).font(.system(size: 11)).foregroundStyle(Palette.tertiary)
+                }
+                if own {
+                    Text("需支持 /audio/transcriptions，例如 Qwen3-ASR、Whisper。下一场会议起生效。")
+                        .font(.system(size: 11)).foregroundStyle(Palette.tertiary).fixedSize(horizontal: false, vertical: true).padding(.leading, 42)
+                    CommitField(label: L("地址"), placeholder: L("跟上面一样"), value: settings.aiCustomHearBase) {
+                        settings.aiCustomHearBase = $0
+                        model.applyAIService()
+                    }
+                    CommitField(label: L("模型"), placeholder: L("例如 qwen3-asr"), value: hearModel) {
+                        settings.aiCustomHearModel = $0
+                        model.applyAIService()
+                    }
+                    localNetworkNote(settings.aiCustomHearBase)
+                    if hearModel.isEmpty {
+                        Text("填上模型才会用它识别。").font(.system(size: 12)).foregroundStyle(Palette.warn).padding(.leading, 42)
+                    } else if let line = ling.aiCheck.hearLine(host: host, model: hearModel) {
+                        Text(line).font(.system(size: 12)).foregroundStyle(Palette.error).fixedSize(horizontal: false, vertical: true).padding(.leading, 42)
+                        if hear == .localNetworkDenied {
+                            HStack(spacing: 8) {
+                                SoftButton(L("打开系统设置"), dark: true) { model.openLocalNetworkSettings() }
+                                SoftButton(L("重新检查")) { Task { await ling.check() } }
+                            }.padding(.leading, 42)
+                        }
+                    } else if case .ok(let s)? = hear {
+                        Text(L("听一秒音频 \(String(format: "%.1f", s)) 秒")).font(.system(size: 11)).foregroundStyle(Palette.tertiary).padding(.leading, 42)
+                    }
+                } else {
+                    Text("用这台 Mac 的本机模型，下一场会议起生效。").font(.system(size: 11)).foregroundStyle(Palette.tertiary).padding(.leading, 42)
                 }
             }
             .padding(.leading, 34).padding(.trailing, 16).padding(.bottom, 14)

@@ -161,6 +161,10 @@
 "跟上面一样" = "Same as above";
 "自建服务" = "Your service";
 "会议的声音会发到 %@；连不上时用本机" = "Meeting audio goes to %@; this Mac takes over if it can't be reached";
+"会议的声音发到 %@；连不上时用本机" = "Meeting audio goes to %@; this Mac takes over if it can't be reached";
+"能听" = "Hearing";
+"缺模型" = "No model";
+"用这台 Mac 的本机模型，下一场会议起生效。" = "Uses this Mac's built-in model from the next meeting on.";
 "更快，不花钱，声音不出这台 Mac" = "Faster, free, and audio never leaves this Mac";
 "需支持 /audio/transcriptions，例如 Qwen3-ASR、Whisper。下一场会议起生效。" = "Needs /audio/transcriptions, e.g. Qwen3-ASR or Whisper. Takes effect from the next meeting.";
 "填上模型才会用它识别。" = "Add a model to recognize with it.";
