@@ -3,7 +3,8 @@ import SwiftUI
 
 enum SpeakerColor {
     private static let system: [Color] = [Color(nsColor: .systemBlue), Color(nsColor: .systemTeal), Color(nsColor: .systemPurple),
-                                          Color(nsColor: .systemPink), Color(nsColor: .systemOrange), Color(nsColor: .systemGreen)]
+                                          Color(nsColor: .systemPink), Color(nsColor: .systemOrange), Color(nsColor: .systemGreen),
+                                          Color(nsColor: .systemIndigo), Color(nsColor: .systemMint)]
     static func ink(_ n: Int) -> Color { system[(max(1, n) - 1) % system.count] }
 }
 
@@ -26,80 +27,87 @@ struct SpeakerTag: View {
     }
 }
 
-struct GlassCard<Content: View>: View {
-    @ViewBuilder var content: () -> Content
-
-    var body: some View {
-        if #available(macOS 26.0, *) {
-            content().glassEffect(.regular, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
-        } else {
-            content()
-                .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(.ultraThinMaterial))
-                .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(Palette.line, lineWidth: 0.5))
-        }
-    }
-}
-
 struct SpeakerTimePie: View {
     let slices: [SpeakerLabels.TimeSlice]
 
+    private let ringWidth: CGFloat = 13
+    private let outer: CGFloat = 148
+    private let hairline = Color(red: 60 / 255, green: 60 / 255, blue: 67 / 255, opacity: 0.12)
+    private let unknownInk = Color(nsColor: .systemGray)
+    private let ranks: [Color] = [Color(nsColor: .systemRed), Color(nsColor: .systemBlue), Color(nsColor: .systemGreen),
+                                  Color(nsColor: .systemPurple), Color(nsColor: .systemOrange), Color(nsColor: .systemTeal),
+                                  Color(nsColor: .systemPink), Color(nsColor: .systemIndigo), Color(nsColor: .systemBrown)]
+
     private var total: Double { slices.reduce(0) { $0 + $1.seconds } }
 
-    private func color(_ slice: SpeakerLabels.TimeSlice) -> Color {
-        switch slice.kind {
-        case .me: return Palette.accentInk
-        case .unknown: return Color(nsColor: .systemGray)
-        case .speaker(let n): return SpeakerColor.ink(n)
-        }
+    private func color(_ slice: SpeakerLabels.TimeSlice, rank: Int) -> Color {
+        slice.kind == .unknown ? unknownInk : ranks[rank % ranks.count]
+    }
+
+    private func percent(_ seconds: Double) -> String {
+        let p = total > 0 ? seconds / total * 100 : 0
+        return p >= 10 ? "\(Int(p.rounded()))%" : String(format: "%.1f%%", p)
     }
 
     var body: some View {
-        GlassCard {
-            HStack(alignment: .center, spacing: 22) {
-                ZStack {
-                    Canvas { ctx, size in
-                        let center = CGPoint(x: size.width / 2, y: size.height / 2)
-                        let radius = min(size.width, size.height) / 2
-                        var start = Angle.degrees(-90)
-                        for slice in slices {
-                            let end = start + .degrees(total > 0 ? slice.seconds / total * 360 : 0)
-                            var wedge = Path()
-                            wedge.move(to: center)
-                            wedge.addArc(center: center, radius: radius, startAngle: start, endAngle: end, clockwise: false)
-                            wedge.closeSubpath()
-                            ctx.fill(wedge, with: .color(color(slice)))
-                            start = end
+        HStack(alignment: .center, spacing: 28) {
+            ZStack {
+                Canvas { ctx, size in
+                    let center = CGPoint(x: size.width / 2, y: size.height / 2)
+                    let radius = (min(size.width, size.height) - ringWidth) / 2
+                    let round = slices.count <= 5
+                    let gap = Angle.degrees((round ? Double(ringWidth) + 2 : 2) / radius * 180 / .pi)
+                    var rank = 0
+                    var start = Angle.degrees(-90)
+                    for (i, slice) in slices.enumerated() {
+                        let sweep = Angle.degrees(total > 0 ? slice.seconds / total * 360 : 0)
+                        let a0 = start + (i == 0 && slices.count == 1 ? Angle.zero : gap / 2)
+                        let a1 = start + sweep - (i == slices.count - 1 && slices.count == 1 ? Angle.zero : gap / 2)
+                        if a1 > a0 {
+                            var arc = Path()
+                            arc.addArc(center: center, radius: radius, startAngle: a0, endAngle: a1, clockwise: false)
+                            let isUnknown = slice.kind == .unknown
+                            ctx.stroke(arc, with: .color(color(slice, rank: isUnknown ? 0 : rank)),
+                                       style: StrokeStyle(lineWidth: ringWidth, lineCap: round ? .round : .butt))
                         }
-                    }
-                    Circle().fill(Color.white).frame(width: 60, height: 60)
-                    VStack(spacing: 1) {
-                        Text(TranscriptExport.clock(total)).font(.system(size: 14, weight: .bold)).foregroundStyle(Palette.ink)
-                        Text("发言总计").font(.system(size: 9, weight: .medium)).foregroundStyle(Palette.tertiary)
+                        if slice.kind != .unknown { rank += 1 }
+                        start += sweep
                     }
                 }
-                .frame(width: 104, height: 104)
-                .accessibilityLabel(L("各说话人发言时长"))
+                VStack(spacing: 4) {
+                    Text(TranscriptExport.clock(total)).font(.system(size: 17, weight: .semibold, design: .rounded))
+                        .monospacedDigit().foregroundStyle(Palette.ink)
+                    Text("发言总计").font(.system(size: 13)).foregroundStyle(Palette.secondary)
+                }
+                .accessibilityElement(children: .combine)
+            }
+            .frame(width: outer, height: outer)
+            .accessibilityLabel(L("各说话人发言时长"))
 
-                VStack(alignment: .leading, spacing: 8) {
-                    ForEach(Array(slices.enumerated()), id: \.offset) { _, slice in
-                        HStack(spacing: 7) {
-                            Circle().fill(color(slice)).frame(width: 7, height: 7)
-                            Text(slice.label).font(.system(size: 12, weight: .semibold)).foregroundStyle(Palette.ink)
-                                .lineLimit(1)
-                            Spacer(minLength: 12)
-                            Text(total > 0 ? "\(Int((slice.seconds / total * 100).rounded()))%" : "0%")
-                                .font(.system(size: 11, weight: .medium)).foregroundStyle(Palette.secondary)
-                                .monospacedDigit()
-                            Text(TranscriptExport.clock(slice.seconds))
-                                .font(.system(size: 11)).foregroundStyle(Palette.tertiary).monospacedDigit()
-                                .frame(minWidth: 38, alignment: .trailing)
-                        }
-                    }
+            VStack(alignment: .leading, spacing: 6) {
+                ForEach(Array(slices.enumerated()), id: \.offset) { i, slice in
+                    legendRow(slice, rank: slices[..<i].filter { $0.kind != .unknown }.count)
                 }
             }
-            .padding(16)
             .frame(maxWidth: .infinity, alignment: .leading)
         }
+        .padding(24)
+        .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Color.white))
+        .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(hairline, lineWidth: 1))
+    }
+
+    private func legendRow(_ slice: SpeakerLabels.TimeSlice, rank: Int) -> some View {
+        HStack(spacing: 8) {
+            Circle().fill(color(slice, rank: rank)).frame(width: 8, height: 8)
+            Text(slice.label).font(.system(size: 13)).foregroundStyle(Palette.ink).lineLimit(1)
+            Spacer(minLength: 12)
+            Text(percent(slice.seconds)).font(.system(size: 13)).foregroundStyle(Palette.secondary)
+                .monospacedDigit().frame(width: 48, alignment: .trailing)
+            Text(TranscriptExport.clock(slice.seconds)).font(.system(size: 13)).foregroundStyle(Palette.secondary)
+                .monospacedDigit().frame(width: 56, alignment: .trailing)
+        }
+        .frame(height: 28)
+        .accessibilityElement(children: .combine)
     }
 }
 

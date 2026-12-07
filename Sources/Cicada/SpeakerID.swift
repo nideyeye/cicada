@@ -317,7 +317,7 @@ enum SpeakerLabels {
             out.append(TimeSlice(kind: .speaker(number: n), label: label(n, names), seconds: seconds))
         }
         if unknown > 0 { out.append(TimeSlice(kind: .unknown, label: L("未识别"), seconds: unknown)) }
-        return out.sorted { a, b in
+        let participants = out.filter { $0.kind != .unknown }.sorted { a, b in
             if a.seconds != b.seconds { return a.seconds > b.seconds }
             switch (a.kind, b.kind) {
             case (.speaker(let x), .speaker(let y)): return x < y
@@ -326,6 +326,7 @@ enum SpeakerLabels {
             default: return false
             }
         }
+        return participants + out.filter { $0.kind == .unknown }
     }
 
     static func named(_ notes: MeetingNotes, _ names: [Int: String]) -> MeetingNotes {

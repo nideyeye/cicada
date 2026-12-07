@@ -27,11 +27,12 @@ import Testing
         let s = session([line(0, voice: 1), line(15, voice: 2), line(25, speaker: "me"), line(35), line(60, voice: 1)],
                         profiles: ["1": "张三", "2": "李四"])
         let slices = SpeakerLabels.timeSlices(s)
-        #expect(slices.map(\.label) == ["未识别", "张三", "你", "李四"])
-        #expect(abs(slices[0].seconds - 25) < 0.001)
-        #expect(abs(slices[1].seconds - 15) < 0.001)
+        #expect(slices.map(\.label) == ["张三", "你", "李四", "未识别"])
+        #expect(abs(slices[0].seconds - 15) < 0.001)
+        #expect(abs(slices[1].seconds - 10) < 0.001)
         #expect(abs(slices[2].seconds - 10) < 0.001)
-        #expect(abs(slices[3].seconds - 10) < 0.001)
+        #expect(abs(slices[3].seconds - 25) < 0.001)
+        #expect(slices[3].kind == .unknown)
     }
 
     @Test func tooFewLinesYieldNothing() {
