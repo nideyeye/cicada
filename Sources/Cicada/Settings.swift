@@ -194,6 +194,10 @@ final class AppSettings: ObservableObject {
         didSet { save() }
     }
 
+    @Published var speakerNameGuess: Bool {
+        didSet { save() }
+    }
+
     @Published var askNames: Bool {
         didSet { save() }
     }
@@ -273,6 +277,7 @@ final class AppSettings: ObservableObject {
         notesCapturable = defaults.bool(forKey: "notesCapturable")
         fixMisheard = defaults.object(forKey: "fixMisheard") as? Bool ?? true
         askNames = defaults.object(forKey: "askNames") as? Bool ?? true
+        speakerNameGuess = defaults.object(forKey: "speakerNameGuess") as? Bool ?? false
         if defaults.bool(forKey: "speakerVoicesRegular") {
             speakerVoices = defaults.bool(forKey: "speakerVoices")
         } else {
@@ -340,6 +345,7 @@ final class AppSettings: ObservableObject {
         defaults.set(speakerMemory, forKey: "speakerMemory")
         defaults.set(fixMisheard, forKey: "fixMisheard")
         defaults.set(askNames, forKey: "askNames")
+        defaults.set(speakerNameGuess, forKey: "speakerNameGuess")
     }
 
     func resolvedTarget(source: String?) -> String {

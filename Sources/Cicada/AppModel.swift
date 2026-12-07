@@ -175,7 +175,7 @@ final class AppModel: ObservableObject {
         speakers.onVoice = { [weak self] line, voice in
             guard let self else { return }
             self.store.setVoice(lineID: line, voice)
-            if let id = self.store.liveID { self.speakerNamer.guess(id) }
+            if self.settings.speakerNameGuess, let id = self.store.liveID { self.speakerNamer.guess(id) }
         }
         speakerProfiles = profiles.all()
         profiles.onChange = { [weak self] all in
@@ -187,7 +187,7 @@ final class AppModel: ObservableObject {
             self.store.setVoice(lineID: line, voice)
             self.store.setVoiceProfile(id, voice: voice, ref: match.ref)
             self.profiles.markSeen(id: match.profile.id)
-            self.speakerNamer.guess(id)
+            if self.settings.speakerNameGuess { self.speakerNamer.guess(id) }
         }
         speakers.onSuggestion = { [weak self] line, voice, match in
             guard let self, let id = self.store.liveID else { return }
@@ -685,7 +685,7 @@ final class AppModel: ObservableObject {
         }
         let ended = store.liveID
         store.end(at: endedAt, heardSpeech: listen.heardSpeech)
-        if settings.speakerVoices, let ended { speakerNamer.guess(ended, force: true) }
+        if settings.speakerVoices, settings.speakerNameGuess, let ended { speakerNamer.guess(ended, force: true) }
         notes.finish()
         if let ended { folderExport.ended(ended) }
         overlay.hide()
@@ -1678,7 +1678,7 @@ final class AppModel: ObservableObject {
 
     private func importFinished(_ id: String) {
         guard let s = store.session(id) else { return }
-        if settings.speakerVoices { speakerNamer.guess(id, force: true) }
+        if settings.speakerVoices, settings.speakerNameGuess { speakerNamer.guess(id, force: true) }
         let notesToo = settings.importNotes && ling.hasKey && !s.lines.isEmpty
         if notesToo { notes.generate(for: id) }
         folderExport.ended(id)

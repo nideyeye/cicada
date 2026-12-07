@@ -1303,6 +1303,9 @@
 "最多 %lld 个，满了优先用最近的。只存在这台 Mac 上" = "Up to %lld, recent ones first. Stored only on this Mac";
 "最多 %lld 个，满了优先用最近的。只存在这台设备上" = "Up to %lld, recent ones first. Stored only on this device";
 "会中改正听错的词" = "Fix misheard words live";
+"让 AI 猜说话人的名字" = "Let the AI guess speaker names";
+"从对话里认出名字，标进记录和纪要" = "Picks names out of the conversation for records and notes";
+"接上 AI 服务后才会猜" = "Needs an AI service";
 "走 %@，只发文字" = "Text only, via %@";
 "接上 AI 服务后才会改" = "Needs an AI service";
 "没见过的名字和专称先问我" = "Ask before fixing unfamiliar names";

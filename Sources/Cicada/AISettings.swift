@@ -22,6 +22,17 @@ struct AISettingsView: View {
         if provider.id == .custom { customPage } else { servicePage }
     }
 
+    private var guessCard: some View {
+        SettingsCard {
+            SettingsRow(title: L("让 AI 猜说话人的名字"),
+                        detail: ling.usable ? L("从对话里认出名字，标进记录和纪要") : L("接上 AI 服务后才会猜"),
+                        divider: false) {
+                Toggle("让 AI 猜说话人的名字", isOn: $settings.speakerNameGuess)
+                    .toggleStyle(.switch).labelsHidden().controlSize(.small).tint(Palette.ink)
+            }
+        }
+    }
+
     private var servicePage: some View {
         VStack(alignment: .leading, spacing: 14) {
             keyCard
@@ -29,6 +40,7 @@ struct AISettingsView: View {
             Text("现在能用的").font(.system(size: 13, weight: .semibold)).foregroundStyle(Palette.secondary)
                 .padding(.top, 4)
             SettingsCard { usage }
+            guessCard
             Button { withAnimation(.easeOut(duration: 0.15)) { model.aiModelsOpen.toggle() } } label: {
                 HStack(spacing: 4) {
                     Text("自己选模型")
@@ -60,6 +72,7 @@ struct AISettingsView: View {
                 hearSection
             }
             SettingsCard { onlyRow }
+            guessCard
             HStack(spacing: 6) {
                 Image(systemName: "lock").font(.system(size: 11)).foregroundStyle(Palette.tertiary)
                 Text(lockLine).font(.system(size: 11)).foregroundStyle(Palette.tertiary).fixedSize(horizontal: false, vertical: true)
