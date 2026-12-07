@@ -35,6 +35,7 @@ final class FileImporter: ObservableObject {
 
     var onFinished: ((_ sessionID: String) -> Void)?
     var bias: (() -> [String])?
+    var fixLine: ((_ lineID: String, _ sessionID: String) -> Void)?
 
     let store: SessionStore
     let settings: ImportSettings
@@ -184,6 +185,7 @@ final class FileImporter: ObservableObject {
                     let line = TranscriptLine(id: "f\(n)", t: max(0, sentence.t), speaker: "them",
                                               src: text, dst: src == to ? text : given, srcLang: src, dstLang: to)
                     self.store.append(line, to: job.id)
+                    self.fixLine?(line.id, job.id)
                     if line.dst == nil { translations.append(self.translate(line, session: job.id)) }
                     voices?.tag(line.id, from: line.t, to: k + 1 < sentences.count ? sentences[k + 1].t : end)
                 }

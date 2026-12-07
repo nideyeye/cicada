@@ -114,6 +114,7 @@ final class AppModel: ObservableObject {
     lazy var importer: FileImporter = {
         let i = FileImporter(store: store, settings: settings, translator: translator, profiles: profiles)
         i.bias = { [weak self] in self?.biasWords() ?? [] }
+        i.fixLine = { [weak self] line, session in self?.fixes.applyKnown(lineID: line, in: session) }
         return i
     }()
     let vocabulary = Vocabulary(url: Vocabulary.defaultURL)
