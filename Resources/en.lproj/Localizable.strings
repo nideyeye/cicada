@@ -1167,11 +1167,6 @@
 "约 140 MB · 已等 %@" = "About 140 MB · waited %@";
 "先用 %@ 听" = "Use %@ for Now";
 "继续等" = "Keep Waiting";
-"换回等待" = "Back to Waiting";
-"换回本机" = "Back to This Mac";
-"%@ 先听着" = "%@ is listening for now";
-"整句出字、慢 2–3 秒，%@ 模型装好后自动换回本机" = "Lines come whole, 2–3 s late; back to this Mac once the %@ model is in";
-"整句出字、慢 2–3 秒，声音会发给 %@" = "Lines come whole, 2–3 s late; the audio goes to %@";
 "字幕重新边说边出，声音不再发给 %@" = "Subtitles follow the speech again; no more audio goes to %@";
 "语音模型装好了，已换回本机" = "Speech model ready, back on this Mac";
 "选了就下载它的语音模型，开头这段也会补上" = "Pick one to download its speech model; the start is filled in too";
