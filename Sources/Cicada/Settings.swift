@@ -367,16 +367,20 @@ final class AppSettings: ObservableObject {
     }
 }
 
+private let debugLogQueue = DispatchQueue(label: "com.wquguru.cicada.debuglog", qos: .utility)
+
 func debugLog(_ message: String) {
     if Thread.isMainThread, debugLogCapture != nil { debugLogCapture?.append(message) }
     let line = "\(Date()) \(message)\n"
     let path = DevBuild.logPath
-    if let handle = FileHandle(forWritingAtPath: path) {
-        handle.seekToEndOfFile()
-        handle.write(line.data(using: .utf8) ?? Data())
-        handle.closeFile()
-    } else {
-        try? line.write(toFile: path, atomically: true, encoding: .utf8)
+    debugLogQueue.async {
+        if let handle = FileHandle(forWritingAtPath: path) {
+            handle.seekToEndOfFile()
+            handle.write(line.data(using: .utf8) ?? Data())
+            handle.closeFile()
+        } else {
+            try? line.write(toFile: path, atomically: true, encoding: .utf8)
+        }
     }
 }
 
