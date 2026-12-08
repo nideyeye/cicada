@@ -157,6 +157,11 @@ final class LingClient: ObservableObject {
 
     var session: URLSession = .shared
 
+    private func sessionFor(_ req: URLRequest) -> URLSession {
+        guard session === URLSession.shared, let url = req.url, AIProvider.isNearby(url.absoluteString) else { return session }
+        return NearbyTrust.session
+    }
+
     var hasKey: Bool { key != nil }
     var key: String? {
         if hideKey { return nil }
@@ -666,7 +671,7 @@ final class LingClient: ObservableObject {
                 }
                 req.httpBody = try? JSONSerialization.data(withJSONObject: body)
                 do {
-                    let (bytes, response) = try await self.session.bytes(for: req)
+                    let (bytes, response) = try await self.sessionFor(req).bytes(for: req)
                     let http = response as? HTTPURLResponse
                     switch http?.statusCode ?? 0 {
                     case 200: break
@@ -837,11 +842,11 @@ final class LingClient: ObservableObject {
         let data: Data
         let response: URLResponse
         do {
-            (data, response) = try await session.data(for: req)
+            (data, response) = try await sessionFor(req).data(for: req)
         } catch let e as URLError where e.code == .timedOut {
             throw Failure.timeout
         } catch {
-            debugLog("ling: network error \(error.localizedDescription)")
+            debugLog("ling: network error \(error)")
             throw Failure.network
         }
         let code = (response as? HTTPURLResponse)?.statusCode ?? 0
