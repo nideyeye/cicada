@@ -60,6 +60,14 @@ struct Session: Codable, Identifiable, Equatable {
     }
 }
 
+private enum SessionCoding {
+    static let encoder: JSONEncoder = {
+        let encoder = JSONEncoder()
+        encoder.dateEncodingStrategy = .iso8601
+        return encoder
+    }()
+}
+
 @MainActor
 final class SessionStore: ObservableObject {
     @Published private(set) var sessions: [Session] = []
@@ -68,6 +76,7 @@ final class SessionStore: ObservableObject {
 
     let root: URL
     private var saveWork: [String: DispatchWorkItem] = [:]
+    private let saveQueue = DispatchQueue(label: "com.wquguru.cicada.sessions", qos: .utility)
     var onSave: ((String) -> Void)?
 
     init(root: URL? = nil) {
@@ -435,13 +444,14 @@ final class SessionStore: ObservableObject {
 
     func saveNow(_ id: String) {
         guard let s = session(id) else { return }
-        let encoder = JSONEncoder()
-        encoder.dateEncodingStrategy = .iso8601
-        encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
-        guard let data = try? encoder.encode(s) else { return }
-        try? FileManager.default.createDirectory(at: folder(id), withIntermediateDirectories: true)
-        try? data.write(to: folder(id).appendingPathComponent("session.json"), options: .atomic)
-        onSave?(id)
+        let dir = folder(id)
+        let url = dir.appendingPathComponent("session.json")
+        saveQueue.async { [weak self] in
+            guard let data = try? SessionCoding.encoder.encode(s) else { return }
+            try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+            try? data.write(to: url, options: .atomic)
+            DispatchQueue.main.async { MainActor.assumeIsolated { self?.onSave?(id) } }
+        }
     }
 }
 
