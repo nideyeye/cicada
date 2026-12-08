@@ -303,7 +303,14 @@ enum SpeakerLabels {
     static func timeSlices(_ s: Session) -> [TimeSlice] {
         let lines = s.lines
         guard lines.count >= 2 else { return [] }
-        let numbers = numbers(s), names = names(s)
+        let known = knownVoices(s)
+        let byVoice = voiceNumbers(s.lines, known: known).isEmpty
+            ? singleVoice(s.lines).map { [$0: 1] } ?? [:]
+            : voiceNumbers(s.lines, known: known)
+        let numbers = Dictionary(uniqueKeysWithValues: lines.compactMap { l in
+            l.voice.flatMap { byVoice[$0] }.map { (l.id, $0) }
+        })
+        let names = names(s)
         var me = 0.0, unknown = 0.0, per: [Int: Double] = [:]
         for i in lines.indices.dropLast() {
             let dur = max(0, lines[i + 1].t - lines[i].t), l = lines[i]

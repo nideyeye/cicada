@@ -35,6 +35,14 @@ import Testing
         #expect(slices[3].kind == .unknown)
     }
 
+    @Test func singleUnknownVoiceCountsAsASpeaker() {
+        let s = session([line(0, voice: 1), line(10, voice: 1), line(20, voice: 1), line(30, voice: 1)])
+        let slices = SpeakerLabels.timeSlices(s)
+        #expect(slices.map(\.label) == ["说话人 1"])
+        #expect(slices[0].kind == .speaker(number: 1))
+        #expect(abs(slices[0].seconds - 30) < 0.001)
+    }
+
     @Test func tooFewLinesYieldNothing() {
         #expect(SpeakerLabels.timeSlices(session([line(0, voice: 1)])).isEmpty)
         #expect(SpeakerLabels.timeSlices(session([])).isEmpty)
