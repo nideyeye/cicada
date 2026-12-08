@@ -121,7 +121,7 @@ final class LingClient: ObservableObject {
     }
 
     enum Failure: Error, Equatable {
-        case noKey, invalidKey, rateLimited, hijacked, timeout, http(Int), network, parse
+        case noKey, invalidKey, rateLimited, hijacked, timeout, http(Int), network, parse, webPage
     }
 
     static let models = AIProvider.ling.textModels.map(\.id)
@@ -318,6 +318,7 @@ final class LingClient: ObservableObject {
                 if reason == .busy { r.pass(upTo: step, seconds: nil); r[step] = .busy } else { r.fail(step, reason, code: code) }
             }
         } catch {
+            debugLog("ai \(c.provider.id.rawValue): check threw \(error)")
             r.fail(.reach, .unreachable)
         }
         if r.failure == nil, c.provider.id != .ling {
@@ -401,7 +402,7 @@ final class LingClient: ObservableObject {
         case .unreachable, .badAddress: r.fail(.reach, reason, reached: false)
         case .invalidKey, .noCredit: r.fail(.key, reason, code: reason == .noCredit ? 402 : nil)
         case .mgmtKey: r.fail(.key, reason, reached: false)
-        case .noModel, .noJSON: r.fail(.text, reason, code: 404)
+        case .noModel, .noJSON, .webPage: r.fail(.text, reason, code: 404)
         case .serverError: r.fail(.text, reason, code: 503)
         }
         return r
@@ -818,7 +819,10 @@ final class LingClient: ObservableObject {
         req.timeoutInterval = timeout
         req.httpBody = try JSONSerialization.data(withJSONObject: body)
         let data = try await send(req, key: key, notes: notes)
-        guard let root = try JSONSerialization.jsonObject(with: data) as? [String: Any] else { throw Failure.parse }
+        guard let root = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] else {
+            debugLog("ling: \(req.url?.host ?? "") sent \(data.count) bytes that are not JSON")
+            throw Failure.parse
+        }
         return root
     }
 
@@ -844,6 +848,7 @@ final class LingClient: ObservableObject {
         do {
             (data, response) = try await sessionFor(req).data(for: req)
         } catch let e as URLError where e.code == .timedOut {
+            debugLog("ling: timeout \(req.url?.host ?? "") after \(Int(req.timeoutInterval))s")
             throw Failure.timeout
         } catch {
             debugLog("ling: network error \(error)")
@@ -851,7 +856,14 @@ final class LingClient: ObservableObject {
         }
         let code = (response as? HTTPURLResponse)?.statusCode ?? 0
         switch code {
-        case 200: return data
+        case 200:
+            let type = (response as? HTTPURLResponse)?.value(forHTTPHeaderField: "Content-Type") ?? ""
+            let head = String(decoding: data.prefix(32), as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
+            if type.contains("text/html") || head.hasPrefix("<") {
+                debugLog("ling: \(req.url?.host ?? "") answered an API call with a web page (\(type))")
+                throw Failure.webPage
+            }
+            return data
         case 401, 403:
             if !notes, keyState != .invalid { keyState = .invalid }
             throw Failure.invalidKey

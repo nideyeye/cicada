@@ -94,7 +94,7 @@ struct AICheckSteps: View {
             return [Action(title: L("换成推荐的 \(rec)")) { model.useRecommendedTextModel() }]
         case .serverError:
             return recheck
-        case .badAddress, .noJSON, .busy:
+        case .badAddress, .noJSON, .webPage, .busy:
             return []
         }
     }
@@ -156,7 +156,7 @@ struct AIServiceStrip: View {
         case .invalidKey, .mgmtKey: return L("\(name) 的 key 用不了")
         case .noCredit: return L("\(name) 账户余额不足。")
         case .noModel: return L("\(name) 上找不到 \(textModel) 这个模型。")
-        case .badAddress, .noJSON: return L("AI 服务的设置要改一下")
+        case .badAddress, .noJSON, .webPage: return L("AI 服务的设置要改一下")
         case .unreachable, .busy, .serverError: return nil
         }
     }

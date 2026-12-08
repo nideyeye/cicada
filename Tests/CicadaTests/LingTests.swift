@@ -80,6 +80,14 @@ final class LingStub: URLProtocol, @unchecked Sendable {
         #expect(bodies[2]["chat_template_kwargs"] == nil)
     }
 
+    @Test func anHTMLPageAtTheAddressIsNotUnreachable() async throws {
+        LingStub.reset(200, "<!doctype html><html><body>login</body></html>")
+        let ling = customClient()
+        await ling.check()
+        #expect(ling.aiCheck.failure?.reason == .webPage)
+        #expect(ling.aiCheck[.reach] == .ok(seconds: nil))
+    }
+
     @Test func aRefusalForSomethingElseKeepsThinkingOff() async throws {
         LingStub.reset(200, "")
         LingStub.respond = { body in body["response_format"] != nil ? (400, "{}") : (200, LingStub.chatReply("好")) }

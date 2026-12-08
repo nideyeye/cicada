@@ -4,6 +4,7 @@
 Sources/Cicada/Ling.swift
 Sources/Cicada/AIProviders.swift
 Sources/Cicada/AICheck.swift
+Sources/Cicada/NearbyTrust.swift
 Sources/Cicada/Notes.swift
 Sources/Cicada/HeardText.swift
 Sources/Cicada/MeetingEnd.swift

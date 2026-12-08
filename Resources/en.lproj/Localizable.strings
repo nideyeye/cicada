@@ -10,6 +10,7 @@
 "%@ 账户余额不足。" = "Your %@ balance has run out.";
 "%@ 上找不到 %@ 这个模型。" = "%1$@ doesn't have the model %2$@.";
 "这个服务不支持 JSON，纪要写不了；翻译照常。" = "This service doesn't support JSON, so notes can't be written. Translation still works.";
+"这个地址返回的是网页，不是 API。兼容 OpenAI 的服务一般要以 /v1 结尾。" = "This address serves a web page, not the API. OpenAI-compatible services usually end in /v1.";
 "%@ 现在很忙，key 没问题。开会时会自动重试。" = "%@ is busy right now; the key is fine. Meetings retry automatically.";
 "%@ 暂时出错（HTTP %lld），稍后再试。" = "%@ has a temporary error (HTTP %lld). Try again shortly.";
 "这个模型先思考再回答，翻一句要 %@ 秒，超过 6 秒这句就不等它了。在服务端关掉思考，或换一个不思考的模型。" = "This model thinks before answering: one sentence takes %@ s, and anything over 6 s isn't waited for. Turn thinking off on the server, or pick a model that doesn't think.";
@@ -18,6 +19,7 @@
 "翻一句要 %@ 秒，超过 6 秒会改用 Google。换一个更小的模型会快一些。" = "One sentence takes %@ s, and anything over 6 s falls back to Google. A smaller model will be faster.";
 "%@ 不认上面的 key，给它单独填一个。" = "%@ doesn't accept the key above. Give it its own.";
 "这个模型没按要求返回 JSON，写不了纪要。换一个通用模型。" = "This model didn't return JSON, so it can't write notes. Try a general-purpose model.";
+"%@ 返回的是网页，不是 API；兼容 OpenAI 的服务一般要以 /v1 结尾。" = "%@ serves a web page, not the API; OpenAI-compatible services usually end in /v1.";
 "这台 Mac 访问不到 %@，开会时先用本机识别。" = "This Mac can't reach %@; meetings use on-device recognition for now.";
 "知了没有本地网络权限，连不上 %@，开会时先用本机识别。" = "Cicada isn't allowed on the local network, so it can't reach %@. Meetings use this Mac's recognition for now.";
 "%@ 没接受音频（HTTP %lld），开会时先用本机识别。" = "%@ didn't accept the audio (HTTP %lld); meetings use on-device recognition for now.";

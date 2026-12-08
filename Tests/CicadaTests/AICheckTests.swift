@@ -7,6 +7,7 @@ struct AICheckTests {
         #expect(AICheck.classify(.network, at: .text)! == (.reach, .unreachable, nil))
         #expect(AICheck.classify(.timeout, at: .key)! == (.reach, .unreachable, nil))
         #expect(AICheck.classify(.invalidKey, at: .text)! == (.key, .invalidKey, nil))
+        #expect(AICheck.classify(.webPage, at: .reach)! == (.text, .webPage, nil))
         #expect(AICheck.classify(.http(402), at: .text)! == (.key, .noCredit, 402))
         #expect(AICheck.classify(.http(404), at: .text)! == (.text, .noModel, 404))
         #expect(AICheck.classify(.http(400), at: .text)! == (.text, .noModel, 400))

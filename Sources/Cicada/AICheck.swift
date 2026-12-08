@@ -4,7 +4,7 @@ struct AICheck: Equatable {
     enum StepID: String, CaseIterable { case reach, key, text }
 
     enum Reason: String, CaseIterable {
-        case unreachable, badAddress, invalidKey, mgmtKey, noCredit, noModel, noJSON, busy, serverError
+        case unreachable, badAddress, invalidKey, mgmtKey, noCredit, noModel, noJSON, webPage, busy, serverError
     }
 
     enum State: Equatable {
@@ -125,6 +125,7 @@ struct AICheck: Equatable {
         switch failure {
         case .network, .timeout: return (.reach, .unreachable, nil)
         case .invalidKey: return (.key, .invalidKey, nil)
+        case .webPage: return (.text, .webPage, nil)
         case .rateLimited: return (step, .busy, nil)
         case .http(402): return (.key, .noCredit, 402)
         case .http(let code) where code == 400 || code == 404: return (step == .key ? .key : .text, step == .key ? .serverError : .noModel, code)
@@ -183,6 +184,7 @@ struct AICheck: Equatable {
         case .noCredit: return L("\(service) 账户余额不足。")
         case .noModel: return L("\(service) 上找不到 \(model) 这个模型。")
         case .noJSON: return L("这个服务不支持 JSON，纪要写不了；翻译照常。")
+        case .webPage: return L("这个地址返回的是网页，不是 API。兼容 OpenAI 的服务一般要以 /v1 结尾。")
         case .busy: return L("\(service) 现在很忙，key 没问题。开会时会自动重试。")
         case .serverError: return L("\(service) 暂时出错（HTTP \(f.code ?? 0)），稍后再试。")
         }
@@ -209,6 +211,7 @@ struct AICheck: Equatable {
         case .noCredit: return L("\(host) 账户余额不足。")
         case .noModel: return L("\(host) 上找不到 \(model) 这个模型。")
         case .noJSON: return L("这个模型没按要求返回 JSON，写不了纪要。换一个通用模型。")
+        case .webPage: return L("\(host) 返回的是网页，不是 API；兼容 OpenAI 的服务一般要以 /v1 结尾。")
         case .busy: return nil
         case .serverError:
             if case .fail(_, let code) = notes { return L("\(host) 暂时出错（HTTP \(code ?? 0)），稍后再试。") }
