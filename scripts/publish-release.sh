@@ -6,8 +6,8 @@ REPO=nideyeye/cicada
 [[ "$(gh release view "$TAG" -R "$REPO" --json isDraft -q .isDraft)" == true ]] || { echo "$TAG is not a draft" >&2; exit 1; }
 assets=$(gh release view "$TAG" -R "$REPO" --json assets -q '.assets[].name')
 echo "$assets"
-for f in checksums.txt macOS-AppleSilicon.dmg macOS-AppleSilicon.zip macOS-Intel.dmg Windows-x64.exe \
-         Windows-ARM64.exe Android.apk Linux.tar.gz; do
+for f in checksums.txt "Cicada-$VERSION-macOS-AppleSilicon.dmg" "Cicada-$VERSION-macOS-AppleSilicon.zip" \
+         "Cicada-$VERSION-macOS-Intel.dmg" "Cicada-$VERSION-macOS-Intel.zip"; do
   grep -q -- "$f\$" <<< "$assets" || { echo "$TAG has no *$f" >&2; exit 1; }
 done
 latest=false; grep -q '\.dmg$' <<< "$assets" && latest=true
