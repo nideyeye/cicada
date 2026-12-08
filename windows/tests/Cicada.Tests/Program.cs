@@ -1047,7 +1047,7 @@ static class Tests
             Check(SessionStore.Markdown(s).Contains("- [ ] Send the deck (Them)"), "export: " + SessionStore.Markdown(s));
             Equal("Misheard words fixed: 3", Strings.LF("改了 %lld 处听错的词", 3), "banner");
             Strings.Load(res, "zh-Hans");
-            Equal("发资料（对方）", new NoteItem { Text = "发资料", Owner = "对方" }.WithOwner, "Chinese");
+            Equal("发资料待办的负责人 对方", new NoteItem { Text = "发资料", Owner = "对方" }.WithOwner, "Chinese");
         }
         finally { Strings.Load(res, "zh-Hans"); }
     }
