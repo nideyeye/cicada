@@ -106,11 +106,15 @@ final class Diagnostics: ObservableObject {
         }
     }
 
-    private func write<T: Encodable>(_ type: String, _ value: T) {
-        guard let dir = folder() else { return }
+    private static let encoder: JSONEncoder = {
         let enc = JSONEncoder()
         enc.dateEncodingStrategy = .iso8601
-        guard let data = try? enc.encode(value), var obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return }
+        return enc
+    }()
+
+    private func write<T: Encodable>(_ type: String, _ value: T) {
+        guard let dir = folder() else { return }
+        guard let data = try? Self.encoder.encode(value), var obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return }
         obj["type"] = type
         obj.removeValue(forKey: "id")
         guard var line = try? JSONSerialization.data(withJSONObject: obj, options: [.sortedKeys]) else { return }

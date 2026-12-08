@@ -95,6 +95,8 @@ enum HeardText {
     static func clauseFrom(_ code: String) -> Int { code.hasPrefix("zh") ? 24 : (code == "ja" ? 40 : 20) }
     static func capped(_ code: String) -> Int { ["zh", "ja"].contains(where: code.hasPrefix) ? 60 : 25 }
 
+    private static let zhTokenizer = NLTokenizer(unit: .word)
+
     static func boundaries(_ text: String, language code: String) -> [(at: Int, kind: Boundary)] {
         var out: [Int: Boundary] = [:]
         func add(_ at: Int, _ kind: Boundary) {
@@ -106,9 +108,14 @@ enum HeardText {
             if "。！？!?".contains(ch) || (ch == "." && i + 1 < text.count) { add(i + 1, .sentence) }
             if commas.contains(ch) { add(i + 1, .clause) }
         }
-        let tokenizer = NLTokenizer(unit: .word)
+        let tokenizer: NLTokenizer
+        if code.hasPrefix("zh") {
+            tokenizer = zhTokenizer
+            tokenizer.setLanguage(.simplifiedChinese)
+        } else {
+            tokenizer = NLTokenizer(unit: .word)
+        }
         tokenizer.string = text
-        if code.hasPrefix("zh") { tokenizer.setLanguage(.simplifiedChinese) }
         var starts = Set<Int>()
         tokenizer.enumerateTokens(in: text.startIndex..<text.endIndex) { range, _ in
             let start = text.distance(from: text.startIndex, to: range.lowerBound)

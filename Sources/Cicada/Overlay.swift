@@ -82,11 +82,12 @@ final class OverlayController {
         view.source = source
         view.translation = translation
         let lines = view.neededLines(barWidth: width)
-        if lines != view.transLines, view.dragMode == nil {
+        let linesChanged = lines != view.transLines && view.dragMode == nil
+        if linesChanged {
             view.transLines = lines
             layout()
         }
-        view.needsDisplay = true
+        view.needsDisplay = changed || linesChanged
         if changed && !(source.isEmpty && translation.isEmpty) {
             lastContentAt = Date()
             expand()

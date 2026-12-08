@@ -455,6 +455,8 @@ final class NotesEngine: ObservableObject {
 
     // MARK: Prompt
 
+    private static let promptEncoder = JSONEncoder()
+
     static func clock(_ t: Double) -> String { TranscriptExport.clock(t) }
 
     static func prompt(notes: MeetingNotes, lines: [TranscriptLine], from: Int, language: String, final: Bool,
@@ -467,7 +469,7 @@ final class NotesEngine: ObservableObject {
             return "[L\(i + 1) \(clock(l.t)) \(who)] \(l.shown)"
         }
         var current = "{}"
-        if !notes.isEmpty, let data = try? JSONEncoder().encode(Compact(notes, from: frozen)), let s = String(data: data, encoding: .utf8) {
+        if !notes.isEmpty, let data = try? promptEncoder.encode(Compact(notes, from: frozen)), let s = String(data: data, encoding: .utf8) {
             current = s
         }
         let context = max(0, from - 2)
