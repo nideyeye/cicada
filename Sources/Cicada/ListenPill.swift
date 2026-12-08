@@ -75,22 +75,85 @@ struct ListenPill: View {
     }
 
     private var idle: some View {
-        Button { model.setRunning(true) } label: {
-            HStack(spacing: 9) {
-                BrandMark(size: 22)
-                Text(L("知了")).font(.system(size: 13, weight: .heavy)).foregroundStyle(Palette.ink)
-                Rectangle().fill(Palette.line).frame(width: 1, height: 14)
-                Text(model.autoEnded ? L("会议已自动结束") : L("开始听"))
-                    .font(.system(size: 13, weight: .semibold)).foregroundStyle(Palette.ink)
-                Text("⌘R").font(.system(size: 11)).foregroundStyle(Palette.secondary)
+        HStack(spacing: 0) {
+            Button { model.setRunning(true) } label: {
+                HStack(spacing: 9) {
+                    BrandMark(size: 22)
+                    Text(L("知了")).font(.system(size: 13, weight: .heavy)).foregroundStyle(Palette.ink)
+                    Rectangle().fill(Palette.line).frame(width: 1, height: 14)
+                    Text(model.autoEnded ? L("会议已自动结束") : L("开始听"))
+                        .font(.system(size: 13, weight: .semibold)).foregroundStyle(Palette.ink)
+                    Text("⌘R").font(.system(size: 11)).foregroundStyle(Palette.secondary)
+                }
+                .padding(.leading, 6).padding(.trailing, 10).frame(height: 32)
+                .contentShape(Capsule())
             }
-            .padding(.leading, 6).padding(.trailing, 12).frame(height: 32)
-            .background(Capsule().fill(Color.white))
-            .overlay(Capsule().stroke(Palette.line, lineWidth: 1))
-            .contentShape(Capsule())
+            .buttonStyle(.plain)
+            .accessibilityLabel(L("开始听"))
+            appPicker
         }
+        .frame(height: 32)
+        .background(Capsule().fill(Color.white))
+        .overlay(Capsule().stroke(Palette.line, lineWidth: 1))
+        .clipShape(Capsule())
+        .accessibilityElement(children: .contain)
+    }
+
+    private var appPicker: some View {
+        Menu {
+            Section {
+                toggleRow(.auto, title: L("自动 · 最近发声"), symbol: "wand.and.stars")
+                toggleRow(.all, title: L("全部系统声音"), symbol: "speaker.wave.2")
+            }
+            if model.audibleApps.isEmpty {
+                Button { } label: { Text(L("当前没有进程在发声哦")) }.disabled(true)
+            } else {
+                Section(L("正在发声的 App")) {
+                    ForEach(model.audibleApps) { app in
+                        toggleRow(.app(pid: app.pid, name: app.name), title: app.name, image: app.icon)
+                    }
+                }
+            }
+        } label: {
+            HStack(spacing: 3) {
+                targetMark.frame(width: 14, height: 14)
+                Image(systemName: "chevron.up.chevron.down").font(.system(size: 9, weight: .semibold))
+            }
+            .foregroundStyle(Palette.secondary)
+            .padding(.horizontal, 8).frame(height: 32)
+            .contentShape(Rectangle())
+        }
+        .menuStyle(.button)
         .buttonStyle(.plain)
-        .accessibilityLabel(L("开始听"))
+        .menuIndicator(.hidden)
+        .fixedSize()
+        .help(L("选择听哪个 App 的声音"))
+        .accessibilityLabel(L("选择听哪个 App 的声音"))
+    }
+
+    private func toggleRow(_ target: ListenTarget, title: String, symbol: String? = nil, image: NSImage? = nil) -> some View {
+        Toggle(isOn: Binding(
+            get: { model.listenTarget == target },
+            set: { _ in model.listenTarget = target }
+        )) {
+            Label {
+                Text(title)
+            } icon: {
+                if let image {
+                    Image(nsImage: image).resizable().frame(width: 14, height: 14)
+                } else if let symbol {
+                    Image(systemName: symbol).font(.system(size: 11))
+                }
+            }
+        }
+    }
+
+    @ViewBuilder private var targetMark: some View {
+        switch model.listenTarget {
+        case .auto: Image(systemName: "wand.and.stars").font(.system(size: 11))
+        case .all: Image(systemName: "speaker.wave.2").font(.system(size: 11))
+        case .app(_, _): Image(systemName: "app").font(.system(size: 11))
+        }
     }
 
     private var listening: some View {

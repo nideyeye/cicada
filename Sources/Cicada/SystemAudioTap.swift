@@ -36,9 +36,67 @@ enum SystemAudioAccess: Equatable {
     }
 }
 
+struct AudibleApp: Identifiable, Equatable {
+    static func == (lhs: AudibleApp, rhs: AudibleApp) -> Bool { lhs.pid == rhs.pid }
+    let objectID: AudioObjectID
+    let pid: pid_t
+    let name: String
+    let icon: NSImage?
+    var id: pid_t { pid }
+}
+
+enum ListenTarget: Equatable, Hashable {
+    case auto
+    case all
+    case app(pid: pid_t, name: String)
+}
+
+enum AudioProcesses {
+    static func audible() -> [AudibleApp] {
+        var size = UInt32(0)
+        var addr = AudioObjectPropertyAddress(
+            mSelector: kAudioHardwarePropertyProcessObjectList,
+            mScope: kAudioObjectPropertyScopeGlobal,
+            mElement: kAudioObjectPropertyElementMain
+        )
+        let system = AudioObjectID(kAudioObjectSystemObject)
+        guard AudioObjectGetPropertyDataSize(system, &addr, 0, nil, &size) == noErr, size > 0 else { return [] }
+        var ids = [AudioObjectID](repeating: kAudioObjectUnknown, count: Int(size) / MemoryLayout<AudioObjectID>.size)
+        guard AudioObjectGetPropertyData(system, &addr, 0, nil, &size, &ids) == noErr else { return [] }
+        let mine = getpid()
+        var seen = Set<pid_t>()
+        var out = [AudibleApp]()
+        for id in ids where id != kAudioObjectUnknown {
+            guard let raw = uintProperty(id, kAudioProcessPropertyPID), let pid = pid_t(exactly: raw), pid != mine,
+                  uintProperty(id, kAudioProcessPropertyIsRunningOutput) == 1, seen.insert(pid).inserted else { continue }
+            let app = NSRunningApplication(processIdentifier: pid)
+            let name = app?.localizedName ?? "PID \(pid)"
+            out.append(AudibleApp(objectID: id, pid: pid, name: name, icon: app?.icon))
+        }
+        return out.sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
+    }
+
+    static func mostRecent(_ apps: [AudibleApp], seen: [pid_t: Date], now: Date) -> AudibleApp? {
+        apps.max { (seen[$0.pid] ?? now) < (seen[$1.pid] ?? now) }
+    }
+
+    private static func uintProperty(_ object: AudioObjectID, _ selector: AudioObjectPropertySelector) -> UInt32? {
+        var value = UInt32(0)
+        var size = UInt32(MemoryLayout<UInt32>.size)
+        var addr = AudioObjectPropertyAddress(
+            mSelector: selector,
+            mScope: kAudioObjectPropertyScopeGlobal,
+            mElement: kAudioObjectPropertyElementMain
+        )
+        let status = AudioObjectGetPropertyData(object, &addr, 0, nil, &size, &value)
+        return status == noErr ? value : nil
+    }
+}
+
 final class SystemAudioTap {
     var onAudio: ((AVAudioPCMBuffer) -> Void)?
     var onRateChange: (() -> Void)?
+    var includeProcesses: [AudioObjectID] = []
     private var rateListener: (device: AudioObjectID, block: AudioObjectPropertyListenerBlock)?
     private static let rateAddress = AudioObjectPropertyAddress(
         mSelector: kAudioDevicePropertyNominalSampleRate,
@@ -127,7 +185,9 @@ final class SystemAudioTap {
     func start() throws {
         stop()
 
-        let desc = CATapDescription(stereoGlobalTapButExcludeProcesses: Self.ownProcessObject().map { [$0] } ?? [])
+        let desc = includeProcesses.isEmpty
+            ? CATapDescription(stereoGlobalTapButExcludeProcesses: Self.ownProcessObject().map { [$0] } ?? [])
+            : CATapDescription(stereoMixdownOfProcesses: includeProcesses)
         desc.name = "Cicada"
         desc.isPrivate = true
 

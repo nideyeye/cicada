@@ -386,6 +386,7 @@ final class ListenEngine {
             return false
         }
         let tap = SystemAudioTap()
+        tap.includeProcesses = tapProcesses()
         let router = self.router
         tap.onAudio = { pcm in router.push(pcm) }
         tap.onRateChange = { [weak self] in MainActor.assumeIsolated { self?.reconnectAudio() } }
@@ -1155,6 +1156,7 @@ final class ListenEngine {
 
     var translator: TranslationService?
     var translationOff: () -> Bool = { false }
+    var tapProcesses: () -> [AudioObjectID] = { [] }
 
     func translate(_ text: String, source: String, target: String? = nil,
                    kind: TranslationService.Kind = .sentence, trace: TranslateTrace? = nil) async -> String? {

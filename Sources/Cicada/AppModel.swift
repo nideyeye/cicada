@@ -98,6 +98,10 @@ final class AppModel: ObservableObject {
     @Published var talkNeedsPermission = false
     @Published var translationHealth = TranslationHealth()
     @Published var toggleKeyTaken = false
+    @Published var listenTarget: ListenTarget = .auto
+    @Published private(set) var audibleApps: [AudibleApp] = []
+    private var audibleSeen: [pid_t: Date] = [:]
+    private var appPoll: Timer?
     private var permissionPoll: Timer?
     private var shortcutsSuspended = false
     let installer = VirtualMicInstaller()
@@ -174,6 +178,8 @@ final class AppModel: ObservableObject {
             self?.overlay.setStatus(text)
         }
         listen.onStateChange = { [weak self] in self?.refresh() }
+        listen.tapProcesses = { [weak self] in self?.resolveTapProcesses() ?? [] }
+        startAppPoll()
         listen.onFinal = { [weak self] seg, duration in self?.heardOnline(seg, duration: duration) }
         roomListen.onFinal = { [weak self] seg, duration in self?.heardInRoom(seg, duration: duration) }
         roomListen.onStatus = { debugLog("room engine: \($0)") }
@@ -702,6 +708,41 @@ final class AppModel: ObservableObject {
     }
 
     func setRunning(_ on: Bool) { on ? start(byUser: true) : requestStop() }
+
+    // MARK: 监听对象（哪个 App 的声音）
+
+    private func startAppPoll() {
+        let poll = Timer(timeInterval: 2, repeats: true) { [weak self] _ in
+            MainActor.assumeIsolated {
+                guard let self, !self.running else { return }
+                self.refreshApps()
+            }
+        }
+        RunLoop.main.add(poll, forMode: .common)
+        appPoll = poll
+    }
+
+    private func refreshApps() {
+        let apps = AudioProcesses.audible()
+        let now = Date()
+        for a in apps where audibleSeen[a.pid] == nil { audibleSeen[a.pid] = now }
+        if apps.map(\.pid) != audibleApps.map(\.pid) { audibleApps = apps }
+    }
+
+    private func resolveTapProcesses() -> [AudioObjectID] {
+        switch listenTarget {
+        case .all: return []
+        case .auto:
+            let apps = AudioProcesses.audible()
+            guard let best = AudioProcesses.mostRecent(apps, seen: audibleSeen, now: Date()) else { return [] }
+            debugLog("listen target: auto → \(best.name)")
+            return [best.objectID]
+        case .app(let pid, let name):
+            if let hit = AudioProcesses.audible().first(where: { $0.pid == pid }) { return [hit.objectID] }
+            debugLog("listen target: \(name) is not playing, fall back to all system audio")
+            return []
+        }
+    }
 
     func requestStop() {
         guard listen.isRunning, let id = store.liveID, let s = store.session(id), !s.lines.isEmpty else { stop(); return }
