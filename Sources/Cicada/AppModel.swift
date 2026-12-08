@@ -433,12 +433,14 @@ final class AppModel: ObservableObject {
     }
 
     func refresh() {
-        running = listen.isRunning
+        let runningNow = listen.isRunning
+        if running != runningNow { running = runningNow }
         if listen.isRunning && !settings.listensToRoom && systemAudio != .granted { systemAudio = .granted }
-        summary = settings.listensToRoom ? L("麦克风 · \(listen.languageSummary())")
+        let summaryNow = settings.listensToRoom ? L("麦克风 · \(listen.languageSummary())")
             : settings.hearsBoth ? L("电脑和麦克风 · \(listen.languageSummary())") : listen.languageSummary()
-        candidates = listen.candidates
-        installed = listen.installedLocales
+        if summary != summaryNow { summary = summaryNow }
+        if candidates != listen.candidates { candidates = listen.candidates }
+        if installed != listen.installedLocales { installed = listen.installedLocales }
         let ask = listen.asksLanguage ? listen.askChoices : []
         if ask != languageAsk { languageAsk = ask }
         let fetch = listen.downloading.map { ModelFetch(name: $0.lang.name, since: $0.since, background: $0.background) }
@@ -456,7 +458,7 @@ final class AppModel: ObservableObject {
         if listen.blockedByModel != modelBlocked { modelBlocked = listen.blockedByModel }
         let notInstalled = !ask.isEmpty && listen.mismatch && ask.allSatisfy { !listen.candidates.contains($0) }
         if notInstalled != languageNotInstalled { languageNotInstalled = notInstalled }
-        if running { status = listen.statusText }
+        if runningNow, status != listen.statusText { status = listen.statusText }
     }
 
     func refreshOutputs() {

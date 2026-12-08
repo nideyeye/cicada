@@ -1338,6 +1338,7 @@ struct MainWindowView: View {
                     let both = RecordList.heardBoth(s.lines)
                     let starts = SpeakerLabels.runStarts(s.lines, speakers).union(both ? RecordList.placeStarts(s.lines) : [])
                     let voices = SpeakerLabels.voiceNumbers(s)
+                    let names = SpeakerLabels.names(s)
                     let playingLine = player.lineID(in: s)
                     let terms = searchTerms
                     let found = currentMatch
@@ -1351,7 +1352,7 @@ struct MainWindowView: View {
                                 label: speakers.isEmpty || settings.speakerEveryLine || starts.contains(l.id),
                                 voices: !speakers.isEmpty, place: both, showAssign: !speakers.isEmpty && l.speaker == "them",
                                 sessionID: s.id, liveSession: s.id == store.liveID, hasSource: s.sourceFile != nil,
-                                names: SpeakerLabels.names(s), numbers: voices,
+                                names: names, numbers: voices,
                                 current: l.id == playingLine, playing: player.playing, terms: terms, found: l.id == found,
                                 view: effectiveView, playable: player.sessionID == s.id && player.ready,
                                 editing: editingLine == l.id, editingStart: editingStart,
