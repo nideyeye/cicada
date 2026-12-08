@@ -80,6 +80,7 @@ final class RoomListen: ObservableObject {
     private var refiner: RecordRefiner?
     private var refinerGen = 0
     private var recordTask: Task<Void, Never>?
+    private var refineChain: Task<Void, Never>?
     private var segCounter = 0
     private var lineOfSegment: [Int: String] = [:]
     private var refining: [String: [(id: Int, text: String, settled: String?)]] = [:]
@@ -572,6 +573,7 @@ final class RoomListen: ObservableObject {
             await stream?.finish()
             reader?.cancel()
             await recordTask?.value
+            await refineChain?.value
             notes.finish()
             let ended = sessionID
             store.end(at: endedAt, heardSpeech: heardVoice)
@@ -688,6 +690,7 @@ final class RoomListen: ObservableObject {
     private func withRecord(_ live: RecognitionStream, locale: String? = nil) async -> RecognitionStream {
         recordTask?.cancel()
         recordTask = nil
+        refineChain = nil
         refiner = nil
         lineOfSegment = [:]
         refining = [:]
@@ -702,14 +705,13 @@ final class RoomListen: ObservableObject {
                 for try await sentence in record.sentences {
                     guard let self, gen == self.refinerGen, self.refiner != nil else { return }
                     contentLog("RECORD \(sentence.runs.map(\.text).joined())")
-                    self.settled(self.refiner!.heard(sentence.runs, through: sentence.through), session: session)
+                    self.refine({ self.refiner!.heard(sentence.runs, through: sentence.through) }, session: session)
                 }
             } catch {
                 debugLog("room: record track: \(error)")
             }
             guard let self, gen == self.refinerGen, self.refiner != nil else { return }
-            self.settled(self.refiner!.finish(), session: session)
-            self.refiner = nil
+            self.refine({ self.refiner!.finish() }, session: session, thenDone: { self.refiner = nil })
         }
         debugLog("room: record track on \(locale ?? lang.locale)")
         return TeeStream(live: live, record: record)
@@ -721,7 +723,21 @@ final class RoomListen: ObservableObject {
         let seg = segCounter
         lineOfSegment[seg] = line
         refining[line, default: []].append((seg, text, nil))
-        settled(refiner!.emitted(id: seg, start: piece.start, end: piece.end, text: text), session: sessionID)
+        refine({ self.refiner!.emitted(id: seg, start: piece.start, end: piece.end, text: text) }, session: sessionID)
+    }
+
+    private func refine(_ make: @escaping () -> RecordRefiner.Plan?, session: String?, thenDone: (() -> Void)? = nil) {
+        let rgen = refinerGen
+        let prev = refineChain
+        refineChain = Task { [weak self] in
+            await prev?.value
+            guard let self, rgen == self.refinerGen, self.refiner != nil else { return }
+            guard let plan = make() else { thenDone?(); return }
+            let ends = await RecordRefiner.ends(plan)
+            guard rgen == self.refinerGen, self.refiner != nil else { return }
+            self.settled(self.refiner!.apply(plan, ends: ends), session: session)
+            thenDone?()
+        }
     }
 
     private func settled(_ out: [(id: Int, text: String)], session: String?) {
