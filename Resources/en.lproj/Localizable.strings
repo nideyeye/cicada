@@ -1226,6 +1226,8 @@
 "清除缓存" = "Clear cache";
 "诊断数据、重转写备份和残留录音；会议记录不受影响" = "Diagnostics, re-transcribe backups and leftover recordings; meeting records are untouched";
 "会议记录 %@ · 可清除 %@" = "Meeting records %@ · clearable %@";
+"正在清除" = "Clearing";
+"已清除" = "Cleared";
 
 /* SystemAudioTap */
 "无法启动音频采集（%d）" = "Can't start audio capture (%d)";

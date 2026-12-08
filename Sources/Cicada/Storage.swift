@@ -60,18 +60,23 @@ enum StorageScan {
 
 @MainActor
 final class StorageMonitor: ObservableObject {
+    enum Phase: Equatable { case idle, clearing, done }
+
     @Published private(set) var report: StorageScan.Report?
+    @Published private(set) var phase: Phase = .idle
     private let store: SessionStore
     private let cachesURL: URL
     private let queue = DispatchQueue(label: "com.wquguru.cicada.storage", qos: .utility)
     private var scanWork: DispatchWorkItem?
+    private var announceDone = false
 
     init(store: SessionStore, cachesURL: URL? = nil) {
         self.store = store
         self.cachesURL = cachesURL ?? FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
     }
 
-    func refresh() {
+    func refresh(done: Bool = false) {
+        if done { announceDone = true }
         let support = store.root.deletingLastPathComponent()
         let sessions = store.root
         let caches = cachesURL
@@ -79,14 +84,26 @@ final class StorageMonitor: ObservableObject {
         scanWork?.cancel()
         let work = DispatchWorkItem { [weak self] in
             let r = StorageScan.scan(support: support, sessions: sessions, caches: caches, liveID: live)
-            DispatchQueue.main.async { MainActor.assumeIsolated { self?.report = r } }
+            DispatchQueue.main.async { MainActor.assumeIsolated { self?.publish(r) } }
         }
         scanWork = work
         queue.async(execute: work)
     }
 
+    private func publish(_ r: StorageScan.Report) {
+        report = r
+        guard announceDone else { return }
+        announceDone = false
+        phase = .done
+        Task { [weak self] in
+            try? await Task.sleep(for: .seconds(1.8))
+            self?.phase = .idle
+        }
+    }
+
     func clearCache() {
-        guard let items = report?.cacheItems, !items.isEmpty else { return }
+        guard phase == .idle, let items = report?.cacheItems, !items.isEmpty else { return }
+        phase = .clearing
         URLCache.shared.removeAllCachedResponses()
         let livePath = store.liveID.map { store.folder($0).path }
         scanWork?.cancel()
@@ -94,7 +111,7 @@ final class StorageMonitor: ObservableObject {
             for f in items where livePath.map({ !f.path.hasPrefix($0) }) ?? true {
                 try? FileManager.default.removeItem(at: f)
             }
-            DispatchQueue.main.async { MainActor.assumeIsolated { self?.refresh() } }
+            DispatchQueue.main.async { MainActor.assumeIsolated { self?.refresh(done: true) } }
         }
         scanWork = work
         queue.async(execute: work)
@@ -112,10 +129,33 @@ struct StorageRows: View {
                 Text(total).font(.system(size: 13)).foregroundStyle(Palette.secondary).monospacedDigit()
             }
             SettingsRow(title: L("清除缓存"), detail: L("诊断数据、重转写备份和残留录音；会议记录不受影响"), divider: false) {
-                SoftButton(L("清除")) { storage.clearCache() }.disabled(clearable)
+                button
             }
         }
+        .animation(.easeOut(duration: 0.2), value: storage.phase)
+        .animation(.easeOut(duration: 0.2), value: storage.report)
         .onAppear { storage.refresh() }
+    }
+
+    @ViewBuilder private var button: some View {
+        switch storage.phase {
+        case .clearing:
+            HStack(spacing: 6) {
+                ProgressView().controlSize(.small).tint(Palette.secondary)
+                Text(L("正在清除")).font(.system(size: 12, weight: .semibold)).foregroundStyle(Palette.secondary)
+            }.padding(.horizontal, 12).frame(height: 28)
+        case .done:
+            HStack(spacing: 5) {
+                Image(systemName: "checkmark").font(.system(size: 11, weight: .bold))
+                Text(L("已清除")).font(.system(size: 12, weight: .semibold))
+            }
+            .foregroundStyle(Palette.ok)
+            .padding(.horizontal, 12).frame(height: 28)
+        case .idle:
+            SoftButton(L("清除"), dark: hasCache) { storage.clearCache() }
+                .opacity(hasCache ? 1 : 0.45)
+                .disabled(!hasCache)
+        }
     }
 
     private var total: String {
@@ -128,5 +168,5 @@ struct StorageRows: View {
         return L("会议记录 \(StorageScan.bytes(r.recordsBytes)) · 可清除 \(StorageScan.bytes(r.cacheBytes))")
     }
 
-    private var clearable: Bool { storage.report.map { $0.cacheBytes == 0 } ?? true }
+    private var hasCache: Bool { (storage.report?.cacheBytes ?? 0) > 0 }
 }

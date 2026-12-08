@@ -68,5 +68,8 @@ import Testing
         #expect(!FileManager.default.fileExists(atPath: caches.appendingPathComponent("Cache.db").path))
         #expect(m.report?.cacheBytes == 0)
         #expect(m.report?.recordsBytes == before - 1000)
+        #expect(m.phase == .done)
+        try await Task.sleep(for: .seconds(2.2))
+        #expect(m.phase == .idle)
     }
 }
