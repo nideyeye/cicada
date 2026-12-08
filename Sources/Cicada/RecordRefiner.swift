@@ -17,22 +17,30 @@ struct RecordRefiner {
     static let alignmentSlack = 400
     static let splitLimit = 3000
 
-    mutating func emitted(id: Int, start: Double, end: Double, text: String) -> [(id: Int, text: String)] {
-        guard start.isFinite, end.isFinite else { return [] }
-        lines.append(Line(id: id, start: start, end: max(start, end), text: text))
-        return settle(final: false)
+    struct Plan {
+        let ids: [Int]
+        let record: [Character]
+        let context: [String]
+        let freeTail: Bool
+        let final: Bool
     }
 
-    mutating func heard(_ sentence: [Recognition.Run], through: Double? = nil) -> [(id: Int, text: String)] {
-        guard let last = sentence.last else { return [] }
+    mutating func emitted(id: Int, start: Double, end: Double, text: String) -> Plan? {
+        guard start.isFinite, end.isFinite else { return nil }
+        lines.append(Line(id: id, start: start, end: max(start, end), text: text))
+        return plan(final: false)
+    }
+
+    mutating func heard(_ sentence: [Recognition.Run], through: Double? = nil) -> Plan? {
+        guard let last = sentence.last else { return nil }
         pending += sentence.map(\.text).joined()
         heardThrough = max(heardThrough, through ?? last.end)
-        return settle(final: false)
+        return plan(final: false)
     }
 
-    mutating func finish() -> [(id: Int, text: String)] { settle(final: true) }
+    mutating func finish() -> Plan? { plan(final: true) }
 
-    private mutating func settle(final: Bool) -> [(id: Int, text: String)] {
+    private mutating func plan(final: Bool) -> Plan? {
         var covered = 0
         while covered < lines.count {
             let l = lines[covered]
@@ -40,17 +48,27 @@ struct RecordRefiner {
             guard final || heardThrough >= l.end - 0.05 && (nextKnown || heardThrough >= l.end + Self.wait) else { break }
             covered += 1
         }
-        guard covered > 0 else { return [] }
+        guard covered > 0 else { return nil }
         let settling = Array(lines[..<covered])
         lines.removeFirst(covered)
         let record = Array(pending)
         let context = settling.map(\.text) + (lines.first.map { [$0.text] } ?? [])
-        let ends = Self.split(record, at: context, freeTail: !final)
+        return Plan(ids: settling.map(\.id), record: record, context: context, freeTail: !final, final: final)
+    }
+
+    static func ends(_ plan: Plan) async -> [Int] {
+        await Task.detached(priority: .userInitiated) {
+            Self.split(plan.record, at: plan.context, freeTail: plan.freeTail)
+        }.value
+    }
+
+    mutating func apply(_ plan: Plan, ends: [Int]) -> [(id: Int, text: String)] {
+        let record = plan.record
         var out: [(id: Int, text: String)] = []
         var from = 0
-        for (i, l) in settling.enumerated() {
-            let to = final && i == settling.count - 1 ? record.count : ends[i]
-            out.append((l.id, String(record[from..<max(from, to)])))
+        for (i, id) in plan.ids.enumerated() {
+            let to = plan.final && i == plan.ids.count - 1 ? record.count : ends[i]
+            out.append((id, String(record[from..<max(from, to)])))
             from = max(from, to)
         }
         pending = String(record[from...])
@@ -67,12 +85,14 @@ struct RecordRefiner {
         if n > Self.splitLimit { return bounds.map { Int((Double($0) * Double(full) / Double(n)).rounded()) } }
         let m = min(full, n + Self.alignmentSlack)
         let head = m < full ? Array(record[..<m]) : record
+        let liveLower = live.map { $0.lowercased() }
+        let headLower = head.map { $0.lowercased() }
         var d = Array(repeating: Array(repeating: 0, count: m + 1), count: n + 1)
         for i in 0...n { d[i][0] = i }
         for j in 0...m { d[0][j] = j }
         for i in 1...n {
             for j in 1...m {
-                let same = Self.same(live[i - 1], head[j - 1])
+                let same = live[i - 1] == head[j - 1] || liveLower[i - 1] == headLower[j - 1]
                 d[i][j] = min(d[i - 1][j - 1] + (same ? 0 : 1), d[i - 1][j] + 1, d[i][j - 1] + 1)
             }
         }
@@ -84,7 +104,7 @@ struct RecordRefiner {
         at[n] = j
         low[n] = j
         while i > 0 || j > 0 {
-            if i > 0, j > 0, d[i][j] == d[i - 1][j - 1] + (Self.same(live[i - 1], head[j - 1]) ? 0 : 1) {
+            if i > 0, j > 0, d[i][j] == d[i - 1][j - 1] + (live[i - 1] == head[j - 1] || liveLower[i - 1] == headLower[j - 1] ? 0 : 1) {
                 i -= 1; j -= 1
             } else if i > 0, d[i][j] == d[i - 1][j] + 1 {
                 i -= 1
@@ -141,9 +161,5 @@ struct RecordRefiner {
             if e - 1 - d > 0, mark(record[e - 1 - d]) { return e - d }
         }
         return e
-    }
-
-    private static func same(_ a: Character, _ b: Character) -> Bool {
-        a == b || a.lowercased() == b.lowercased()
     }
 }

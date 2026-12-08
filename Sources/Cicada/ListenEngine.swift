@@ -725,7 +725,9 @@ final class ListenEngine {
             seg.split = splitAt != nil
             cutAsked = false
             seg.refining = refiner != nil
-            if refiner != nil { settled(refiner!.emitted(id: seg.id, start: seg.start, end: seg.end, text: seg.text)) }
+            if refiner != nil {
+                refine { self.refiner!.emitted(id: seg.id, start: seg.start, end: seg.end, text: seg.text) }
+            }
             if settings.speakerVoices {
                 seg.voiceSamples = router.voiceSamples(from: start, to: end)
             }
@@ -1242,8 +1244,25 @@ final class ListenEngine {
         recognizer?.setBias(bias?() ?? [])
     }
 
+    private var refineChain: Task<Void, Never>?
+
+    private func refine(_ make: @escaping () -> RecordRefiner.Plan?, thenDone: (() -> Void)? = nil) {
+        let rgen = refinerGen
+        let prev = refineChain
+        refineChain = Task { [weak self] in
+            await prev?.value
+            guard let self, rgen == self.refinerGen, self.refiner != nil else { return }
+            guard let plan = make() else { thenDone?(); return }
+            let ends = await RecordRefiner.ends(plan)
+            guard rgen == self.refinerGen, self.refiner != nil else { return }
+            self.settled(self.refiner!.apply(plan, ends: ends))
+            thenDone?()
+        }
+    }
+
     private func startRefining(_ record: RecordHearing) {
         recordTask?.cancel()
+        refineChain = nil
         refinerGen += 1
         let gen = refinerGen
         refiner = RecordRefiner()
@@ -1252,14 +1271,13 @@ final class ListenEngine {
                 for try await sentence in record.sentences {
                     guard let self, gen == self.refinerGen, self.refiner != nil else { return }
                     contentLog("RECORD \(sentence.runs.map(\.text).joined())")
-                    self.settled(self.refiner!.heard(sentence.runs, through: sentence.through))
+                    self.refine { self.refiner!.heard(sentence.runs, through: sentence.through) }
                 }
             } catch {
                 debugLog("record track: \(error)")
             }
             guard let self, gen == self.refinerGen, self.refiner != nil else { return }
-            self.settled(self.refiner!.finish())
-            self.refiner = nil
+            self.refine { self.refiner!.finish() } thenDone: { self.refiner = nil }
         }
     }
 
