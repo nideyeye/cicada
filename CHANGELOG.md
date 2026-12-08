@@ -5,6 +5,58 @@ writes it from the `feat:` and `fix:` commits since the last tag, grouped by pla
 scope), and the release workflow publishes it as the release notes. Since 1.1.2 every release ships
 every platform (one with nothing new says No changes); earlier ones shipped only those listed. Lines under `## Unreleased` become the release's summary. The Chinese changelog for users is `site/changelog.json`.
 
+## 1.12.0 — 2026-12-08
+
+Long meetings stay smooth: the meeting record is written and aligned on background threads, listening redraws only when something changes, and repeated work is cached. On top of that, on-device recognition now leans on your word list, you can listen to a single app's sound from the menu next to Listen, the records gain a speaking-time chart, and speaker-name guessing becomes a setting.
+
+### Mac
+
+#### New
+
+- Offer free Google translation instead of the AI service ([e02c7fe](https://github.com/wquguru/cicada/commit/e02c7fe69ac7d919275843cdd18a6824bdcec101))
+- Check updates from this fork's GitHub releases ([1634bc3](https://github.com/wquguru/cicada/commit/1634bc3873f0c8378bbf4f2ef903f06dbda0d72e))
+- Sever the fork from the upstream site and release infrastructure ([848141a](https://github.com/wquguru/cicada/commit/848141a8e0c1f6b336fce26db6fc7eb3def3b107))
+- Make speaker-name guessing a setting, off by default ([fc0ff1a](https://github.com/wquguru/cicada/commit/fc0ff1aad4a5fa3867d2c79f18c49e2999135d84))
+- Bias on-device recognition with the user's word list ([6980c34](https://github.com/wquguru/cicada/commit/6980c34c043a1b08192a6efbfbdfefd390f0059d))
+- Bias imported-audio transcription with the word list too ([e629637](https://github.com/wquguru/cicada/commit/e629637439bd8f4c779f9331ee611b4f068d7914))
+- Style the speech-recognition service row like translation and notes ([f7cbbb9](https://github.com/wquguru/cicada/commit/f7cbbb917e699d2f60fbd32879e7bcb72d038e3f))
+- Add a speaking-time pie under names and terms ([be05310](https://github.com/wquguru/cicada/commit/be05310786d7d8e649d7da992fd61e9a766a0d87))
+- Hover interactions for the speaking-time ring ([442fef9](https://github.com/wquguru/cicada/commit/442fef9397b7898ed17627f4d25705658c9b143d))
+- Listen to one app's sound via a menu next to Listen ([823d4c5](https://github.com/wquguru/cicada/commit/823d4c5da17dc1e7cb172c052a4415a6a7f25cd1))
+
+#### Fixed
+
+- Release the record track's audio at every line cut instead of keeping the whole meeting in memory ([3388375](https://github.com/wquguru/cicada/commit/33883755b99bfe5288a6702e8b015b1068ab50fd))
+- Back off and window live notes updates that keep failing, instead of retrying a growing prompt every 45 s ([adcf21f](https://github.com/wquguru/cicada/commit/adcf21fc4a09e61143851f44d5874e52452988cf))
+- Cap the record alignment DP so long meetings stop stalling the main thread ([b717387](https://github.com/wquguru/cicada/commit/b717387f8c928ec5125d6c44279d5787c053eb59))
+- Keep long transcripts smooth to scroll while a meeting is live ([fa26143](https://github.com/wquguru/cicada/commit/fa26143fb244eb008885147fa9fb90e2768c09fc))
+- Keep notes working with AI services that write long replies ([ce97e5f](https://github.com/wquguru/cicada/commit/ce97e5fb2cdadf73420bb22584b098bab68ac96d))
+- Show queued notes as generating for every other meeting ([74cac67](https://github.com/wquguru/cicada/commit/74cac67299ba0909475fffbb65e08856e5d02622))
+- Live notes stop resending the whole meeting every 45 s when the AI service's reply keeps failing ([42e4c07](https://github.com/wquguru/cicada/commit/42e4c073e300b7f747b13b65182f7620fb88f1bb))
+- A failed record-track cut no longer aborts the live line cut ([852fa2a](https://github.com/wquguru/cicada/commit/852fa2a9ddbac876fc6226ab83be30433dcab669))
+- Stop idle audio engines from freezing the app on a device query ([2d213f4](https://github.com/wquguru/cicada/commit/2d213f44c2c17608cb5deb4bc7416d1c8acfb4d9))
+- Invented speaker names no longer pass the evidence check ([1fe9682](https://github.com/wquguru/cicada/commit/1fe96823bffe18032482eae5fe6b0c93c27a2ecc))
+- Meeting recordings survive the rewrap racing the audio writer ([b0d8582](https://github.com/wquguru/cicada/commit/b0d85821dbaf8c2f08f6fec6504cc81f12cbc5f0))
+- Make the vocabulary import format impossible to read backwards ([cbdb0c8](https://github.com/wquguru/cicada/commit/cbdb0c823b556d3edd2ea5d9910b1602253aeb0c))
+- Count word-list fixes toward the usage marker in the word list ([751bf64](https://github.com/wquguru/cicada/commit/751bf64eae3736c2b8a3b8d23b95bebb6e9607c2))
+- Drop the cloud-listening status card from live views ([4a9f072](https://github.com/wquguru/cicada/commit/4a9f07221e386469727aaab767b1e8b1f04fa592))
+- Give the speaking-time pie a white center for readable totals ([25132af](https://github.com/wquguru/cicada/commit/25132af439639ff6fc1ef8d569409f5bd7b14413))
+- Show the Bilingual and Translation views only when translation is on ([b743f86](https://github.com/wquguru/cicada/commit/b743f867af20c182cd7d6ef3940a9c8d08a55f99))
+- Apply the Original view to transcript lines right away ([13df924](https://github.com/wquguru/cicada/commit/13df92436d60af34945a1c1dff643d1f25a91fbc))
+- Apply the word list to re-transcribed meetings too ([8690c7f](https://github.com/wquguru/cicada/commit/8690c7f73496559fc3984f979e10339a1bc57434))
+- Write meeting records off the main thread so long meetings stay smooth ([2fe5ce7](https://github.com/wquguru/cicada/commit/2fe5ce73df805638ae279cb99e88516ad336d7f7))
+- Write the debug log off the main thread so listening keeps up ([fc43da7](https://github.com/wquguru/cicada/commit/fc43da7205a754c36e8e9dd6d13b0d89d6289a2a))
+- Skip redundant redraws while listening so long sessions stay light ([83a7118](https://github.com/wquguru/cicada/commit/83a7118ed942cb36f27433bfffedfe15626d146e))
+- Reuse cached regexes, date formatters and the sound classifier so listening burns less CPU ([9a2ceeb](https://github.com/wquguru/cicada/commit/9a2ceeb10914a12e86fc6b70e407f2a8fd82528f))
+- Align the meeting record off the main thread so long meetings stop stuttering ([85f74f6](https://github.com/wquguru/cicada/commit/85f74f64a74f0c3d7c2f51b9021de1b29ef9914e))
+- Reuse tokenizers and encoders and skip no-op subtitle redraws ([b5cfad4](https://github.com/wquguru/cicada/commit/b5cfad47aba441540ebba5033bb049193b03069d))
+
+### Windows
+
+#### Fixed
+
+- A long interpreting voice is no longer cut off 20 s after it starts while audio keeps arriving ([60d28c9](https://github.com/wquguru/cicada/commit/60d28c94c870602cfa31f7378171cd6f65405825))
+
 ## 1.11.0 — 2026-11-29
 
 The iPhone and iPad app is out as a public beta: on iOS or iPadOS 26 or later, install it with TestFlight from https://testflight.apple.com/join/6qzpqJQf. The Mac app is now notarized by Apple, so it opens with a double-click.
