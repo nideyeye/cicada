@@ -96,6 +96,7 @@ enum HeardText {
     static func capped(_ code: String) -> Int { ["zh", "ja"].contains(where: code.hasPrefix) ? 60 : 25 }
 
     private static let zhTokenizer = NLTokenizer(unit: .word)
+    private static let zhLock = NSLock()
 
     static func boundaries(_ text: String, language code: String) -> [(at: Int, kind: Boundary)] {
         var out: [Int: Boundary] = [:]
@@ -108,23 +109,26 @@ enum HeardText {
             if "。！？!?".contains(ch) || (ch == "." && i + 1 < text.count) { add(i + 1, .sentence) }
             if commas.contains(ch) { add(i + 1, .clause) }
         }
-        let tokenizer: NLTokenizer
-        if code.hasPrefix("zh") {
-            tokenizer = zhTokenizer
-            tokenizer.setLanguage(.simplifiedChinese)
-        } else {
-            tokenizer = NLTokenizer(unit: .word)
-        }
-        tokenizer.string = text
         var starts = Set<Int>()
-        tokenizer.enumerateTokens(in: text.startIndex..<text.endIndex) { range, _ in
-            let start = text.distance(from: text.startIndex, to: range.lowerBound)
-            starts.insert(start)
-            add(start, .word)
-            if code.hasPrefix("zh"), particles.contains(String(text[range])) {
-                add(text.distance(from: text.startIndex, to: range.upperBound), .clause)
+        func tokens(_ tokenizer: NLTokenizer) {
+            tokenizer.string = text
+            tokenizer.enumerateTokens(in: text.startIndex..<text.endIndex) { range, _ in
+                let start = text.distance(from: text.startIndex, to: range.lowerBound)
+                starts.insert(start)
+                add(start, .word)
+                if code.hasPrefix("zh"), particles.contains(String(text[range])) {
+                    add(text.distance(from: text.startIndex, to: range.upperBound), .clause)
+                }
+                return true
             }
-            return true
+        }
+        if code.hasPrefix("zh") {
+            zhLock.lock()
+            defer { zhLock.unlock() }
+            zhTokenizer.setLanguage(.simplifiedChinese)
+            tokens(zhTokenizer)
+        } else {
+            tokens(NLTokenizer(unit: .word))
         }
         if code.hasPrefix("zh") {
             let chars = Array(text)
