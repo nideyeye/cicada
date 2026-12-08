@@ -75,7 +75,6 @@ struct SpeakerTimePie: View {
 
     @State private var shown = true
     @State private var hovered: Int?
-    @State private var ringPointer: CGPoint?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var total: Double { slices.reduce(0) { $0 + $1.seconds } }
@@ -170,29 +169,6 @@ struct SpeakerTimePie: View {
         }
     }
 
-    private func arcMidpoint(_ i: Int) -> CGPoint {
-        var cursor: CGFloat = 0
-        for (j, slice) in slices.enumerated() {
-            let sweep = total > 0 ? CGFloat(slice.seconds / total) * 2 * .pi : 0
-            if j == i {
-                let a = cursor + sweep / 2 - .pi / 2
-                let r = outer - ringWidth / 2
-                return CGPoint(x: outer / 2 + r * cos(a), y: outer / 2 + r * sin(a))
-            }
-            cursor += sweep
-        }
-        return CGPoint(x: outer / 2, y: outer / 2)
-    }
-
-    private func tooltipAnchor(_ i: Int) -> CGPoint {
-        if let c = ringPointer { return CGPoint(x: c.x + 12, y: c.y + 12) }
-        let m = arcMidpoint(i)
-        let dx = m.x - outer / 2, dy = m.y - outer / 2
-        let d = (dx * dx + dy * dy).squareRoot()
-        let ax = m.x + dx / d * 12, ay = m.y + dy / d * 12
-        return CGPoint(x: ax - 50, y: ay - 12)
-    }
-
     private var ring: some View {
         ZStack {
             ForEach(Array(bands.enumerated()), id: \.offset) { i, band in
@@ -215,10 +191,8 @@ struct SpeakerTimePie: View {
         .onContinuousHover { phase in
             switch phase {
             case .active(let p):
-                ringPointer = p
                 hovered = bandIndex(at: p)
             case .ended:
-                ringPointer = nil
                 hovered = nil
             }
         }
@@ -229,23 +203,7 @@ struct SpeakerTimePie: View {
                 Button(L("复制为图片")) { copyPicture() }
             }
         }
-        .overlay(alignment: .topLeading) {
-            if let i = hovered, i < slices.count {
-                tooltip(slices[i])
-                    .fixedSize()
-                    .offset(x: tooltipAnchor(i).x, y: tooltipAnchor(i).y)
-                    .allowsHitTesting(false)
-            }
-        }
         .accessibilityLabel(L("各说话人发言时长"))
-    }
-
-    private func tooltip(_ slice: SpeakerLabels.TimeSlice) -> some View {
-        Text("\(slice.label) · \(TranscriptExport.clock(slice.seconds)) · \(percent(slice.seconds))")
-            .font(.system(size: 12)).foregroundStyle(Palette.ink)
-            .padding(.horizontal, 8).padding(.vertical, 4)
-            .background(RoundedRectangle(cornerRadius: 8).fill(Color.white))
-            .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(hairline, lineWidth: 1))
     }
 
     private var legend: some View {
