@@ -2,14 +2,20 @@ import Foundation
 import NaturalLanguage
 
 enum HeardText {
+    private static let cleanRules: [(NSRegularExpression, String)] = [
+        (try! NSRegularExpression(pattern: #"\s*[.。]{2,}|\s*…+"#), "…"),
+        (try! NSRegularExpression(pattern: #"…(?:[\s,，]*…)+"#), "…"),
+        (try! NSRegularExpression(pattern: #"([,，])(?:\s*[,，])+"#), "$1"),
+        (try! NSRegularExpression(pattern: #"[,，]\s*…|…\s*[,，]"#), "…"),
+        (try! NSRegularExpression(pattern: #"\s+([,，.。…?？!！;；:：])"#), "$1"),
+        (try! NSRegularExpression(pattern: #"\s{2,}"#), " "),
+    ]
+
     static func clean(_ text: String) -> String {
         var s = text
-        s = s.replacingOccurrences(of: #"\s*[.。]{2,}|\s*…+"#, with: "…", options: .regularExpression)
-        s = s.replacingOccurrences(of: #"…(?:[\s,，]*…)+"#, with: "…", options: .regularExpression)
-        s = s.replacingOccurrences(of: #"([,，])(?:\s*[,，])+"#, with: "$1", options: .regularExpression)
-        s = s.replacingOccurrences(of: #"[,，]\s*…|…\s*[,，]"#, with: "…", options: .regularExpression)
-        s = s.replacingOccurrences(of: #"\s+([,，.。…?？!！;；:：])"#, with: "$1", options: .regularExpression)
-        s = s.replacingOccurrences(of: #"\s{2,}"#, with: " ", options: .regularExpression)
+        for (regex, template) in cleanRules {
+            s = regex.stringByReplacingMatches(in: s, range: NSRange(s.startIndex..., in: s), withTemplate: template)
+        }
         let lead: Set<Character> = [".", ",", ";", ":", "!", "?", "…", "、", "，", "。", "；", "：", "！", "？", "-", "–", "—"]
         s = String(s.drop(while: { lead.contains($0) || $0.isWhitespace }))
         return s.trimmingCharacters(in: .whitespacesAndNewlines)

@@ -50,13 +50,21 @@ final class AudioRouter: @unchecked Sendable {
         }
     }
 
-    private func keepVoice(_ mono: AVAudioPCMBuffer) {
-        guard voiceCapture, sink != nil,
-              let b = voiceConverter.convert(mono, to: voiceFormat), let d = b.floatChannelData else { return }
+    private func keepVoice(_ mono: AVAudioPCMBuffer, converted: AVAudioPCMBuffer? = nil) {
+        guard voiceCapture, sink != nil else { return }
+        let b: AVAudioPCMBuffer
+        if let converted, converted.format == voiceFormat {
+            b = converted
+        } else if let c = voiceConverter.convert(mono, to: voiceFormat) {
+            b = c
+        } else {
+            return
+        }
+        guard let d = b.floatChannelData else { return }
         if voice.isEmpty { voiceStart = fed }
         voice.append(contentsOf: UnsafeBufferPointer(start: d[0], count: Int(b.frameLength)))
         let over = voice.count - Int(voiceLimit * 16000)
-        if over > 16000 {
+        if over > 16000 * 10 {
             voice.removeFirst(over)
             voiceStart += Double(over) / 16000
         }
@@ -101,7 +109,7 @@ final class AudioRouter: @unchecked Sendable {
 
         guard let format, let converted = converter.convert(mono, to: format) else { return }
         sink?.append(converted)
-        keepVoice(mono)
+        keepVoice(mono, converted: converted)
         if sink != nil { fed += seconds }
         record(converted)
         ring.append((converted, seconds, voiced))

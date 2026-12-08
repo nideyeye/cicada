@@ -22,18 +22,25 @@ enum SoundKind {
         }
     }
 
+    private static let classifier: SNClassifySoundRequest? = {
+        guard let request = try? SNClassifySoundRequest(classifierIdentifier: .version1) else { return nil }
+        request.windowDuration = CMTime(seconds: window, preferredTimescale: 16000)
+        request.overlapFactor = 0.5
+        return request
+    }()
+
+    private static func frames(_ samples: [Float]) -> Int {
+        max(samples.count, Int(window * 16000))
+    }
+
     static func judge(_ samples: [Float]) -> Verdict? {
-        guard !samples.isEmpty else { return nil }
-        let frames = max(samples.count, Int(window * 16000))
-        guard let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: AVAudioFrameCount(frames)),
+        guard !samples.isEmpty, let request = classifier,
+              let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: AVAudioFrameCount(frames(samples))),
               let dst = buffer.floatChannelData?[0] else { return nil }
-        buffer.frameLength = AVAudioFrameCount(frames)
-        dst.update(repeating: 0, count: frames)
+        buffer.frameLength = AVAudioFrameCount(frames(samples))
+        dst.update(repeating: 0, count: frames(samples))
         samples.withUnsafeBufferPointer { dst.update(from: $0.baseAddress!, count: samples.count) }
         do {
-            let request = try SNClassifySoundRequest(classifierIdentifier: .version1)
-            request.windowDuration = CMTime(seconds: window, preferredTimescale: 16000)
-            request.overlapFactor = 0.5
             let analyzer = SNAudioStreamAnalyzer(format: format)
             let observer = Observer()
             try analyzer.add(request, withObserver: observer)

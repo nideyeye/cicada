@@ -96,7 +96,7 @@ enum CloudHearing {
         return (2...3).contains(head.count) ? head : fallback
     }
 
-    private static let annotation = #"[(（\[【][^)）\]】]*[)）\]】]|♪"#
+    private static let annotation = try! NSRegularExpression(pattern: #"[(（\[【][^)）\]】]*[)）\]】]|♪"#)
     private static let noSpeech = [
         "没有说话", "无语音", "没有语音", "没有人声", "无人声", "没有人说话", "无人说话",
         "no speech", "no spoken", "no one is speaking", "nobody is speaking", "no audible speech", "no dialogue",
@@ -110,7 +110,8 @@ enum CloudHearing {
     ].map { Array($0) }
 
     static func isNoise(_ original: String, seconds: Double = 0) -> Bool {
-        let text = original.lowercased().replacingOccurrences(of: annotation, with: " ", options: .regularExpression)
+        let lowered = original.lowercased()
+        let text = annotation.stringByReplacingMatches(in: lowered, range: NSRange(lowered.startIndex..., in: lowered), withTemplate: " ")
         if noSpeech.contains(where: { text.contains($0) }) { return true }
         var words: [[Character]] = [], word: [Character] = []
         for c in text {
