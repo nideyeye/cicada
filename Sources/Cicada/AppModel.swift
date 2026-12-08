@@ -112,6 +112,7 @@ final class AppModel: ObservableObject {
     let diagnostics = Diagnostics()
     let updates = Updates()
     let loginItem = LoginItem()
+    lazy var storage = StorageMonitor(store: store)
     lazy var notes = NotesEngine(ling: ling, store: store)
     lazy var folderExport = FolderExporter(store: store, settings: settings)
     lazy var notesWindow = NotesWindowController(model: self)
