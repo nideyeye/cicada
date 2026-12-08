@@ -12,7 +12,7 @@
 <p align="center">
   <a href="https://cicada.indaloop.app"><img src="https://img.shields.io/badge/Website-cicada.indaloop.app-E8552B?style=for-the-badge" alt="Website: cicada.indaloop.app" height="36"></a>
   &nbsp;
-  <a href="https://cicada.indaloop.app/en/download/"><img src="https://img.shields.io/badge/Download-Mac%20·%20Windows%20·%20Linux%20·%20Android%20·%20iPhone%20·%20iPad-15171C?style=for-the-badge" alt="Download for Mac, Windows, Linux, Android, iPhone and iPad" height="36"></a>
+  <a href="https://github.com/nideyeye/cicada/releases"><img src="https://img.shields.io/badge/Download-Mac%20·%20Windows%20·%20Linux%20·%20Android%20·%20iPhone%20·%20iPad-15171C?style=for-the-badge" alt="Download for Mac, Windows, Linux, Android, iPhone and iPad" height="36"></a>
   &nbsp;
   <a href="https://x.com/wquguru"><img src="https://img.shields.io/badge/Follow-@wquguru-000000?style=for-the-badge&logo=x&logoColor=white" alt="Follow @wquguru on X" height="36"></a>
 </p>
@@ -51,7 +51,7 @@ In meetings or livestreams, Cicada gives you live bilingual subtitles and writes
 | Android | Android 10+ | Needs an AI service key; subtitles for videos and streams, face-to-face interpreting; see [android/](android/README.md) |
 | iPhone / iPad | iOS / iPadOS 26+ | Public beta on TestFlight. On-device recognition (works without a key); listens to the room, and to other apps through a screen broadcast; face-to-face interpreting; see [below](#iphone-and-ipad) |
 
-Installers are available on [the download page](https://cicada.indaloop.app/en/download/) and [Releases](https://github.com/wquguru/cicada/releases). The iPhone and iPad app installs from [TestFlight](https://testflight.apple.com/join/6qzpqJQf). Every platform shares the same version number and meeting record format. The sections below use the Mac app to walk through the features.
+Installers are available on [Releases](https://github.com/nideyeye/cicada/releases). The iPhone and iPad app installs from [TestFlight](https://testflight.apple.com/join/6qzpqJQf). Every platform shares the same version number and meeting record format. The sections below use the Mac app to walk through the features.
 
 ## Features
 
@@ -59,11 +59,11 @@ Installers are available on [the download page](https://cicada.indaloop.app/en/d
 
 As you listen, Cicada organizes a summary, topics and key points, conclusions, to-dos, a fishbone diagram, and a glossary of names and terms. Click any conclusion or to-do to jump straight back to the original lines. Press `⌘F` to search—even misrecognized homophones show up.
 
-With an AI service connected, misheard names and terms are fixed on the spot: homophones are corrected right away, while unfamiliar names are asked about once and fixed automatically once you confirm. You can paste common terms into **Word list** in Settings ahead of time. After the meeting, select **Edit line…** to batch-fix the same misheard word across the whole session, with full undo support.
+With an AI service connected, misheard names and terms are fixed on the spot: homophones are corrected right away, while unfamiliar names are asked about once and fixed automatically once you confirm. You can paste common terms into **Word list** in Settings ahead of time; on Apple silicon Macs it also steers on-device recognition, imported recordings included, so names come out right the first time. After the meeting, select **Edit line…** to batch-fix the same misheard word across the whole session, with full undo support.
 
 ### Live subtitles and language detection
 
-Cicada detects the spoken language within seconds and translates it into your system language; press `⌃⌥S` to switch display modes. The subtitle bar only appears when someone speaks and turns see-through under your pointer so it stays out of the way. On macOS 26 with Apple silicon, Cicada also re-listens on device to refine each line 15 to 30 seconds later, fixing typos and missed words.
+Cicada detects the spoken language within seconds and translates it into your system language; press `⌃⌥S` to switch display modes. The subtitle bar only appears when someone speaks and turns see-through under your pointer so it stays out of the way. On a Mac, pick an app from the menu next to **Listen** to follow just that app's sound; other apps stay out of the subtitles and the record. On macOS 26 with Apple silicon, Cicada also re-listens on device to refine each line 15 to 30 seconds later, fixing typos and missed words.
 
 ### In-person and hybrid meetings
 
@@ -85,9 +85,9 @@ Turning on interpreting switches the system microphone to BlackHole 2ch, a virtu
 
 ### Meeting records
 
-Bilingual transcripts, notes, and raw audio recordings are saved on your device. Click any line to play from that point while the text highlights and scrolls along. The on-device voiceprint model automatically separates speakers (and fills in their names when a Ling key is set), and you can rename or merge them anytime if someone is misidentified. On the Mac, name a speaker and click **Remember this voice** (check with them first) and later meetings recognize them; the voiceprint stays on this Mac, and **Settings › General › Remember speakers** manages or deletes it. Right now "you" in the record only covers what you say while holding the talk key; capturing what you say directly in the meeting is on the [roadmap](#roadmap).
+Bilingual transcripts, notes, and raw audio recordings are saved on your device. Click any line to play from that point while the text highlights and scrolls along. The on-device voiceprint model automatically separates speakers (and fills in their names once **Let the AI guess speaker names** is on in the AI service settings), and you can rename or merge them anytime if someone is misidentified. Under **Names and terms**, a **Speaking time** chart shows how much each person said. On the Mac, name a speaker and click **Remember this voice** (check with them first) and later meetings recognize them; the voiceprint stays on this Mac, and **Settings › General › Remember speakers** manages or deletes it. Right now "you" in the record only covers what you say while holding the talk key; capturing what you say directly in the meeting is on the [roadmap](#roadmap).
 
-After a meeting, you can generate notes retroactively, click the summary, a conclusion or a to-do in the main window to fix it in place, use **Transcribe Again** on the recording if the wrong language was picked, export to Markdown, Word, and SRT subtitles, or transcribe local audio and video files via **File › Import Recording or Video…**. On the Mac, **Copy Notes** (⇧⌘C) pastes into Feishu, Notion or Word with its headings, lists and fishbone picture, and as Markdown into a chat. Turn on **Settings › General › Save to folder** and each meeting is also automatically saved as Markdown (with frontmatter at the top for agents) into an Obsidian vault or another folder, updating automatically whenever you rename it or regenerate its notes.
+After a meeting, you can generate notes retroactively, click the summary, a conclusion or a to-do in the main window to fix it in place, use **Transcribe Again** on the recording if the wrong language was picked, export to Markdown, Word, and SRT subtitles, or transcribe local audio and video files via **File › Import Recording or Video…**. On the Mac, **Copy Notes** (⇧⌘C) pastes into Feishu, Notion or Word with its headings, lists and fishbone picture, and as Markdown into a chat. Turn on **Settings › General › Save to folder** and each meeting is also automatically saved as Markdown (with frontmatter at the top for agents) into an Obsidian vault or another folder, updating automatically whenever you rename it or regenerate its notes. **Settings › General › Storage** shows what the app occupies and clears cached diagnostics, re-transcription backups and leftover recordings in one click; meeting records stay.
 
 Click **Share…** to generate a link to the notes (optionally including the full bilingual transcript) with an expiration time and password; before uploading, it automatically blocks keys, unpublished company info, and other sensitive content.
 
@@ -97,7 +97,7 @@ Click **Share…** to generate a link to the notes (optionally including the ful
 
 ## Privacy & Permissions
 
-**Apple silicon Macs**: Recording and speech recognition run on your computer; audio never leaves it. Only the recognized text is sent out (for translation and meeting notes). Exceptions: the lines you speak during interpreting with a Ling key configured, clicking **Use Ling for Now**, or switching to a self-hosted service in **Settings › AI Service** will send audio to the corresponding service. Without an API key, live subtitles, translation, meeting records, and interpreting all work for free. Live notes, one-step voice translation, and voice cloning require your own Ling (Ant Group's LLM service) API key. An hour of meetings costs roughly ¥0.15 to ¥1 RMB, and Ling provides ¥10 of free credit every month, enough for 10 to 50 hours.
+**Apple silicon Macs**: Recording and speech recognition run on your computer; audio never leaves it. Only the recognized text is sent out (for translation and meeting notes). Exceptions: the lines you speak during interpreting with a Ling key configured, clicking **Use Ling for Now**, or switching to a self-hosted service in **Settings › AI Service** will send audio to the corresponding service. Without an API key, live subtitles, meeting records, and interpreting all work for free, and translation can run entirely on free Google translation. Live notes, one-step voice translation, and voice cloning require your own Ling (Ant Group's LLM service) API key. An hour of meetings costs roughly ¥0.15 to ¥1 RMB, and Ling provides ¥10 of free credit every month, enough for 10 to 50 hours.
 
 **iPhone and iPad**: Like Apple silicon Macs, recording and speech recognition run on the device; only the recognized text is sent out (for translation and notes). Subtitles, translation and meeting records work without a key; live notes need a Ling key or another AI service.
 
@@ -142,7 +142,7 @@ After switching, live notes and full-sentence translation still work, and OpenRo
 
 ## Requirements & Installation
 
-Installers are on the [Releases page](https://github.com/wquguru/cicada/releases/latest) and [the website](https://cicada.indaloop.app), and you can verify SHA-256 checksums against `checksums.txt` in Releases. If you run into questions, reach out to the author [@wquguru](https://x.com/wquguru) on X.
+Installers are on the [Releases page](https://github.com/nideyeye/cicada/releases/latest), and you can verify SHA-256 checksums against `checksums.txt` in Releases. If you run into questions, reach out to the author [@wquguru](https://x.com/wquguru) on X.
 
 ### Mac
 
@@ -200,7 +200,7 @@ open build/Cicada.app
 scripts/package.sh          # package release DMG, zip, and SHA-256 checksums
 ```
 
-See [AGENTS.md](AGENTS.md) for code architecture. The website source is in `site/` (generated by `scripts/site.py`), and release history is in [CHANGELOG.md](CHANGELOG.md) or on the [website changelog](https://cicada.indaloop.app/changelog/).
+See [AGENTS.md](AGENTS.md) for code architecture. The website source is in `site/` (generated by `scripts/site.py`), and release history is in [CHANGELOG.md](CHANGELOG.md).
 
 ## License
 

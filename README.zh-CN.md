@@ -12,7 +12,7 @@
 <p align="center">
   <a href="https://cicada.indaloop.app"><img src="https://img.shields.io/badge/官网-cicada.indaloop.app-E8552B?style=for-the-badge" alt="官网 cicada.indaloop.app" height="36"></a>
   &nbsp;
-  <a href="https://cicada.indaloop.app/download/"><img src="https://img.shields.io/badge/下载-Mac%20·%20Windows%20·%20Linux%20·%20Android%20·%20iPhone%20·%20iPad-15171C?style=for-the-badge" alt="下载 Mac、Windows、Linux、Android、iPhone 和 iPad 版" height="36"></a>
+  <a href="https://github.com/nideyeye/cicada/releases"><img src="https://img.shields.io/badge/下载-Mac%20·%20Windows%20·%20Linux%20·%20Android%20·%20iPhone%20·%20iPad-15171C?style=for-the-badge" alt="下载 Mac、Windows、Linux、Android、iPhone 和 iPad 版" height="36"></a>
   &nbsp;
   <a href="https://x.com/wquguru"><img src="https://img.shields.io/badge/关注-@wquguru-000000?style=for-the-badge&logo=x&logoColor=white" alt="在 X 上关注 @wquguru" height="36"></a>
 </p>
@@ -51,7 +51,7 @@
 | Android | Android 10+ | 需 AI 服务 key；视频与直播字幕、面对面互译，见 [android/](android/README.md) |
 | iPhone / iPad | iOS / iPadOS 26+ | TestFlight 公开测试。本机识别（不填 key 也能用）；用麦克风听现场，也能通过屏幕广播听其他 app；面对面互译，见[下文](#iphone-和-ipad) |
 
-安装包都在 [官网下载页](https://cicada.indaloop.app/download/) 和 [Releases](https://github.com/wquguru/cicada/releases)。iPhone 和 iPad 版从 [TestFlight](https://testflight.apple.com/join/6qzpqJQf) 安装。各平台共用版本号和会议记录格式，下面以 Mac 版为例说明功能。
+安装包都在 [Releases](https://github.com/nideyeye/cicada/releases)。iPhone 和 iPad 版从 [TestFlight](https://testflight.apple.com/join/6qzpqJQf) 安装。各平台共用版本号和会议记录格式，下面以 Mac 版为例说明功能。
 
 ## 主要功能
 
@@ -59,11 +59,11 @@
 
 边听边整理总结、议题要点、结论、待办、鱼骨图和人名术语表，点结论或待办就能跳回原话。按 `⌘F` 搜索，连识别错的同音词也能搜出来。
 
-接上 AI 服务后，听错的人名和术语会当场改对：同音字直接改，生僻名字先问你一次，答“对”以后自动改。常用词可以提前贴进设置的“词表”。会后也能选“改这句…”批量改整场同样的错词，随时可撤销。
+接上 AI 服务后，听错的人名和术语会当场改对：同音字直接改，生僻名字先问你一次，答“对”以后自动改。常用词可以提前贴进设置的“词表”；在 Apple 芯片的 Mac 上，词表还会纠正本机识别，导入录音也一样，第一次就能听对。会后也能选“改这句…”批量改整场同样的错词，随时可撤销。
 
 ### 实时字幕与语言识别
 
-对方开口几秒就能认出语言并翻成你的系统语言，按 `⌃⌥S` 切换显示方式。字幕条只在有人说话时出现，鼠标划过自动变透明，不挡视线。在 Apple 芯片的 macOS 26 上，15 到 30 秒后还会在本机重听校准，修掉错字和漏字。
+对方开口几秒就能认出语言并翻成你的系统语言，按 `⌃⌥S` 切换显示方式。字幕条只在有人说话时出现，鼠标划过自动变透明，不挡视线。Mac 上还能在“正在听”旁边的菜单里选某个 app，只听它的声音，别的 app 不会进字幕和记录。在 Apple 芯片的 macOS 26 上，15 到 30 秒后还会在本机重听校准，修掉错字和漏字。
 
 ### 线下与混合会议
 
@@ -85,9 +85,9 @@ Mac 上还能在“设置 › 同声传译”打开“不用按键”：听会�
 
 ### 会议记录
 
-双语记录、纪要和原始录音都存在本机。点任意一句就能从那儿回放，文字跟着高亮滚动。本机声纹模型会自动区分说话人（填了 Ling key 会填上名字），认错了随时改名或合并。Mac 上给说话人写上名字后点“记住这个声音”（先确认对方知道），以后的会议会直接认出这个人；声纹只存在本机，可在“设置 › 通用 › 记住说话人”里管理和删除。目前记录里的你只包含按住说话键说的话，会上直接开口的部分见[路线图](#路线图)。
+双语记录、纪要和原始录音都存在本机。点任意一句就能从那儿回放，文字跟着高亮滚动。本机声纹模型会自动区分说话人（在 AI 服务设置里打开“让 AI 猜说话人的名字”后会填上名字），认错了随时改名或合并。“人名和术语”下面还有“发言时长”图表，能看到每个人的发言占比。Mac 上给说话人写上名字后点“记住这个声音”（先确认对方知道），以后的会议会直接认出这个人；声纹只存在本机，可在“设置 › 通用 › 记住说话人”里管理和删除。目前记录里的你只包含按住说话键说的话，会上直接开口的部分见[路线图](#路线图)。
 
-会后可以补生成纪要，在主窗口点一下总结、结论或待办直接改，语言选错了用录音“重新转写”，导出 Markdown、Word 和 SRT 字幕，或者点“文件 › 导入录音或视频…”转写本地音视频。Mac 上“复制纪要”（⇧⌘C）贴进飞书、Notion、Word 时标题、列表和鱼骨图都在，贴进聊天框是 Markdown。打开“设置 › 通用 › 存到文件夹”后，每场会议还会自动存成 Markdown（开头带给 agent 读的 frontmatter）放进 Obsidian 库等文件夹，改名或重新整理后文件跟着更新。
+会后可以补生成纪要，在主窗口点一下总结、结论或待办直接改，语言选错了用录音“重新转写”，导出 Markdown、Word 和 SRT 字幕，或者点“文件 › 导入录音或视频…”转写本地音视频。Mac 上“复制纪要”（⇧⌘C）贴进飞书、Notion、Word 时标题、列表和鱼骨图都在，贴进聊天框是 Markdown。打开“设置 › 通用 › 存到文件夹”后，每场会议还会自动存成 Markdown（开头带给 agent 读的 frontmatter）放进 Obsidian 库等文件夹，改名或重新整理后文件跟着更新。“设置 › 通用 › 存储”能看到 App 占用的空间，点一下清除就能释放诊断数据、重转写备份和残留录音占的空间，会议记录不受影响。
 
 点“分享…”能生成纪要链接（可选带上双语全文），支持设有效期和密码，上传前会自动拦截密钥、未公开公司信息等敏感内容。
 
@@ -97,7 +97,7 @@ Mac 上还能在“设置 › 同声传译”打开“不用按键”：听会�
 
 ## 隐私与权限
 
-**Apple 芯片的 Mac**：录音和语音识别都在本机跑，声音不出电脑。发出去的只有转好的文字（用来翻译和写纪要）。例外：配了 Ling key 用同传时你说的那几句，点了“先用 Ling 听”，或在“设置 › AI 服务”里改成了自建服务，声音才会发给对应服务。不填 API key，实时字幕、翻译、会议记录和同传全部免费。实时纪要、一步语音翻译和声音克隆要填你自己的 Ling（蚂蚁集团大模型服务）API key。开会一小时大概 0.15 到 1 元人民币，Ling 每月送 10 元额度，够用 10 到 50 小时。
+**Apple 芯片的 Mac**：录音和语音识别都在本机跑，声音不出电脑。发出去的只有转好的文字（用来翻译和写纪要）。例外：配了 Ling key 用同传时你说的那几句，点了“先用 Ling 听”，或在“设置 › AI 服务”里改成了自建服务，声音才会发给对应服务。不填 API key，实时字幕、会议记录和同传全部免费，翻译也可以整个交给免费的 Google 翻译。实时纪要、一步语音翻译和声音克隆要填你自己的 Ling（蚂蚁集团大模型服务）API key。开会一小时大概 0.15 到 1 元人民币，Ling 每月送 10 元额度，够用 10 到 50 小时。
 
 **iPhone 和 iPad**：和 Apple 芯片的 Mac 一样，录音和语音识别都在本机跑，发出去的只有转好的文字（用来翻译和写纪要）。不填 key 也有字幕、翻译和会议记录；实时纪要要填 Ling key 或其他 AI 服务。
 
@@ -142,7 +142,7 @@ Mac 版用到什么功能才要什么权限，拒了也不耽误别的功能：
 
 ## 系统要求与安装
 
-安装包都在 [Releases 页面](https://github.com/wquguru/cicada/releases/latest) 或 [官网](https://cicada.indaloop.app)，可用 Releases 里的 `checksums.txt` 核对 SHA-256。有问题可以去 X 找作者 [@wquguru](https://x.com/wquguru)。
+安装包都在 [Releases 页面](https://github.com/nideyeye/cicada/releases/latest)，可用其中的 `checksums.txt` 核对 SHA-256。有问题可以去 X 找作者 [@wquguru](https://x.com/wquguru)。
 
 ### Mac
 
@@ -200,7 +200,7 @@ open build/Cicada.app
 scripts/package.sh          # 打包正式版 DMG、zip 和 SHA-256 校验值
 ```
 
-代码架构见 [AGENTS.md](AGENTS.md)，官网源码在 `site/`（由 `scripts/site.py` 生成），更新记录见 [CHANGELOG.md](CHANGELOG.md) 或[官网更新日志](https://cicada.indaloop.app/changelog/)。
+代码架构见 [AGENTS.md](AGENTS.md)，官网源码在 `site/`（由 `scripts/site.py` 生成），更新记录见 [CHANGELOG.md](CHANGELOG.md)。
 
 ## 开源协议
 
