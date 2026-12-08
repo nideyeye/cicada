@@ -236,10 +236,6 @@ struct AISettingsView: View {
                         .padding(.horizontal, 12).padding(.vertical, 2)
                         .background(RoundedRectangle(cornerRadius: 10).fill(Color.white))
                         .overlay(RoundedRectangle(cornerRadius: 10).stroke(Palette.line, lineWidth: 1))
-                } else if check.passed, settings.aiConfig.notesApart, let t = check.translate {
-                    checkRows(t)
-                } else if check.passed {
-                    Text(textFacts).font(.system(size: 11)).foregroundStyle(Palette.tertiary)
                 }
             }
             .padding(.leading, 34).padding(.trailing, 16).padding(.bottom, 14)
@@ -306,39 +302,6 @@ struct AISettingsView: View {
         }
     }
 
-    private func checkRows(_ t: AICheck.Speed) -> some View {
-        let c = settings.aiConfig
-        let notes = ling.aiCheck.notes
-        let notesText: String = switch notes {
-        case .ok(let s)?: L("能写纪要 · \(String(format: "%.1f", s)) 秒")
-        case .fail(.invalidKey, _)?, .fail(.mgmtKey, _)?: L("key 不对")
-        case .fail(.noJSON, _)?: L("纪要写不了")
-        case .fail?: L("纪要写不了")
-        case .running?: L("正在检查…")
-        case nil: ""
-        }
-        return VStack(spacing: 0) {
-            checkRow(L("翻译"), c.textModel, ok: true,
-                     L("翻一句 \(String(format: "%.1f", t.seconds)) 秒") + " · " + (t.thinks ? L("会先思考") : L("不思考")))
-            Divider()
-            checkRow(L("纪要"), c.forNotes.textModel, ok: notes?.reason == nil, notesText)
-        }
-        .padding(.horizontal, 12)
-        .background(RoundedRectangle(cornerRadius: 10).fill(Color.white))
-        .overlay(RoundedRectangle(cornerRadius: 10).stroke(Palette.line, lineWidth: 1))
-    }
-
-    private func checkRow(_ use: String, _ model: String, ok: Bool, _ result: String) -> some View {
-        HStack(spacing: 10) {
-            Circle().fill(ok ? Palette.ok : Palette.error).frame(width: 6, height: 6)
-            Text(use).font(.system(size: 12)).foregroundStyle(Palette.ink).frame(minWidth: 34, alignment: .leading).fixedSize()
-            Text(model).font(.system(size: 12, design: .monospaced)).foregroundStyle(Palette.secondary).lineLimit(1).truncationMode(.middle)
-            Spacer(minLength: 8)
-            Text(result).font(.system(size: 12).monospacedDigit()).foregroundStyle(ok ? Palette.ok : Palette.error).lineLimit(1).fixedSize()
-        }
-        .frame(minHeight: 36)
-    }
-
     private func groupTitle(_ text: String) -> some View {
         Text(text).font(.system(size: 12, weight: .semibold)).foregroundStyle(Palette.ink).frame(height: 22)
     }
@@ -355,12 +318,6 @@ struct AISettingsView: View {
     }
 
     private var model_: AppModel { model }
-
-    private var textFacts: String {
-        var parts = [ling.aiCheck.failure == nil ? L("能写纪要") : L("纪要写不了")]
-        if let t = ling.aiCheck.translate { parts.append(t.thinks ? L("会先思考") : L("不思考")) }
-        return parts.joined(separator: " · ")
-    }
 
     private var customTextDot: Color {
         let check = ling.aiCheck
@@ -663,7 +620,7 @@ struct AISettingsView: View {
 
     private var showSteps: Bool {
         let c = ling.aiCheck
-        return c.running || c.failure != nil || c.busy || (c.at != nil && !c.passed)
+        return c.running || c.at != nil || c.failure != nil || c.busy
     }
 
     private var statusColor: Color {
