@@ -857,8 +857,8 @@ class Strings(Base):
             self.assertEqual("Ship it", todo(None).with_owner)
             self.assertEqual("Misheard words fixed: 1 · 2 to confirm", strings.LF("改了 %lld 处听错的词，%lld 处等你确认", 1, 2))
             strings.load("zh-Hans", res)
-            self.assertEqual("Ship it（对方）", todo("对方").with_owner)
-            self.assertEqual("Ship it（说话人 2）", todo("说话人2").with_owner)
+            self.assertEqual("Ship it待办的负责人 对方", todo("对方").with_owner)
+            self.assertEqual("Ship it待办的负责人 说话人 2", todo("说话人2").with_owner)
         finally:
             strings.load("zh-Hans", res)
 
@@ -1235,7 +1235,7 @@ class Speaking(Base):
         self.assertEqual(
             "# %s\n\n%s · 24 分钟\n\n" % (session_store.display_title(s), when) +
             "## 纪要\n\n定了周五。\n\n### 00:00 上线时间\n\n讨论日期\n\n- 周五\n\n**为什么推迟？**\n\n- 测试：还没跑完\n\n"
-            "### 待办\n\n- [ ] 发说明（你）\n\n### 人名和术语\n\n- **Ling** 模型\n\n## 文字记录\n\n"
+            "### 待办\n\n- [ ] 发说明待办的负责人 你\n\n### 人名和术语\n\n- **Ling** 模型\n\n## 文字记录\n\n"
             "**[00:01] 对方**  \nHi\n> 你好\n\n**[00:03] 你 · 同传**  \n我们周五上线\n> We launch on Friday\n\n",
             session_store.markdown(s))
         s.sourceFile = "call.m4a"
